@@ -1,0 +1,214 @@
+/**
+ * Environment schema and parser.
+ *
+ * This module is pure (no "server-only" import) so it can be unit tested.
+ * Application code must NOT import it directly: use `@/lib/env` on the
+ * server and `@/lib/public-env` for browser-safe values.
+ *
+ * Error messages never contain the value of any variable, only its name and
+ * what is wrong with it, so they are safe to print in logs.
+ */
+import { z } from "zod";
+
+export const APP_ENVS = ["development", "staging", "production"] as const;
+export type AppEnv = (typeof APP_ENVS)[number];
+
+const MIN_SECRET_BYTES = 32;
+const ENCRYPTION_KEY_BYTES = 32;
+
+type RawEnv = Record<string, string | undefined>;
+
+/** Treat empty strings as "not set" so `FOO=` in a .env file counts as missing. */
+function clean(source: RawEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === "string" && value.trim() !== "") out[key] = value.trim();
+  }
+  return out;
+}
+
+const required = (name: string) =>
+  z.string({ error: `${name} is required` }).min(1, { error: `${name} is required` });
+
+const secret = (name: string, minBytes = MIN_SECRET_BYTES) =>
+  required(name).refine((v) => Buffer.byteLength(v, "utf8") >= minBytes, {
+    error: `${name} must be at least ${minBytes} bytes long`,
+  });
+
+const httpUrl = (name: string) =>
+  required(name).refine(
+    (v) => {
+      try {
+        const u = new URL(v);
+        return u.protocol === "http:" || u.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    { error: `${name} must be a valid http(s) URL` },
+  );
+
+const urlWithProtocols = (name: string, protocols: readonly string[]) =>
+  required(name).refine(
+    (v) => {
+      try {
+        return protocols.includes(new URL(v).protocol);
+      } catch {
+        return false;
+      }
+    },
+    { error: `${name} must be a valid URL using ${protocols.join(" or ")}` },
+  );
+
+const booleanFlag = (name: string) =>
+  z
+    .enum(["true", "false"], { error: `${name} must be "true" or "false"` })
+    .default("false")
+    .transform((v) => v === "true");
+
+const base64Key = (name: string, bytes: number) =>
+  required(name).refine(
+    (v) => {
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(v)) return false;
+      return Buffer.from(v, "base64").length === bytes;
+    },
+    { error: `${name} must be base64 that decodes to exactly ${bytes} bytes` },
+  );
+
+const email = (name: string) =>
+  required(name).refine((v) => z.email().safeParse(v).success, {
+    error: `${name} must be a valid email address`,
+  });
+
+/** Display name plus address, e.g. `SOMATRIX <noreply@example.com>`, or a bare address. */
+const emailFrom = (name: string) =>
+  required(name).refine(
+    (v) => {
+      const match = /^(?:[^<>]+<([^<>\s]+)>|([^<>\s]+))$/.exec(v);
+      const address = match?.[1] ?? match?.[2];
+      return address !== undefined && z.email().safeParse(address).success;
+    },
+    { error: `${name} must be an email address or "Name <address>"` },
+  );
+
+/**
+ * Variables that are always required, in every APP_ENV.
+ */
+const alwaysRequired = z.object({
+  APP_ENV: z.enum(APP_ENVS, {
+    error: `APP_ENV must be one of: ${APP_ENVS.join(", ")}`,
+  }),
+  NODE_ENV: z.enum(["development", "test", "production"], {
+    error: "NODE_ENV must be one of: development, test, production",
+  }),
+  APP_URL: httpUrl("APP_URL"),
+  DATABASE_URL: urlWithProtocols("DATABASE_URL", ["postgres:", "postgresql:"]),
+  SESSION_SECRET: secret("SESSION_SECRET"),
+  FIELD_ENCRYPTION_KEY: base64Key("FIELD_ENCRYPTION_KEY", ENCRYPTION_KEY_BYTES),
+  FIELD_ENCRYPTION_KEY_ID: required("FIELD_ENCRYPTION_KEY_ID").regex(/^[A-Za-z0-9_-]{1,32}$/, {
+    error: "FIELD_ENCRYPTION_KEY_ID must be 1 to 32 letters, digits, hyphens or underscores",
+  }),
+  PASSWORD_PEPPER: secret("PASSWORD_PEPPER"),
+  VISIT_NOTES_ENABLED: booleanFlag("VISIT_NOTES_ENABLED"),
+  COVERAGE_MODE: z.enum(["block"], { error: 'COVERAGE_MODE must be "block"' }).default("block"),
+  ALLOW_PLACEHOLDER_CONTENT: booleanFlag("ALLOW_PLACEHOLDER_CONTENT"),
+  NEXT_PUBLIC_SITE_NAME: z.string().min(1).default("SOMATRIX"),
+});
+
+/**
+ * Provider keys and public contact details. Optional while APP_ENV is
+ * development; required in staging and production.
+ */
+const providerShape = {
+  EMAIL_API_KEY: required("EMAIL_API_KEY"),
+  EMAIL_FROM: emailFrom("EMAIL_FROM"),
+  STORAGE_ENDPOINT: httpUrl("STORAGE_ENDPOINT"),
+  STORAGE_BUCKET: required("STORAGE_BUCKET"),
+  STORAGE_ACCESS_KEY: required("STORAGE_ACCESS_KEY"),
+  STORAGE_SECRET_KEY: required("STORAGE_SECRET_KEY"),
+  TURNSTILE_SECRET_KEY: required("TURNSTILE_SECRET_KEY"),
+  CRON_SECRET: secret("CRON_SECRET"),
+  RATE_LIMIT_REDIS_URL: urlWithProtocols("RATE_LIMIT_REDIS_URL", ["redis:", "rediss:", "https:"]),
+  NEXT_PUBLIC_SUPPORT_PHONE: required("NEXT_PUBLIC_SUPPORT_PHONE").regex(/^\+?[0-9 -]{8,16}$/, {
+    error: "NEXT_PUBLIC_SUPPORT_PHONE must be a phone number (digits, spaces, hyphens, optional +)",
+  }),
+  NEXT_PUBLIC_SUPPORT_EMAIL: email("NEXT_PUBLIC_SUPPORT_EMAIL"),
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: required("NEXT_PUBLIC_TURNSTILE_SITE_KEY"),
+};
+
+const providersRequired = z.object(providerShape);
+const providersOptional = providersRequired.partial();
+
+export type ServerEnv = z.output<typeof alwaysRequired> &
+  z.output<typeof providersOptional> & {
+    /** True when APP_ENV is production. */
+    isProduction: boolean;
+  };
+
+export class EnvValidationError extends Error {
+  readonly problems: string[];
+  constructor(problems: string[]) {
+    super(
+      "Invalid environment configuration. Fix these variables (see .env.example):\n" +
+        problems.map((p) => `  - ${p}`).join("\n"),
+    );
+    this.name = "EnvValidationError";
+    this.problems = problems;
+  }
+}
+
+function describe(issues: z.core.$ZodIssue[]): string[] {
+  // Only our own messages are used. They name the variable and the rule,
+  // never its value. Fall back to a generic message for anything else.
+  return issues.map((issue) => {
+    const key = issue.path.join(".") || "environment";
+    const msg = issue.message;
+    return msg.startsWith(key) ? msg : `${key} is invalid`;
+  });
+}
+
+/**
+ * Parse and validate an environment object. Throws `EnvValidationError`
+ * listing every problem at once.
+ */
+export function parseServerEnv(source: RawEnv): ServerEnv {
+  const input = clean(source);
+  const problems: string[] = [];
+
+  const base = alwaysRequired.safeParse(input);
+  if (!base.success) problems.push(...describe(base.error.issues));
+
+  const appEnv = APP_ENVS.find((e) => e === input.APP_ENV);
+  // Development may leave provider keys unset; anything else (including an
+  // invalid APP_ENV) is treated as strict.
+  const providerSchema = appEnv === "development" ? providersOptional : providersRequired;
+  const providers = providerSchema.safeParse(input);
+  if (!providers.success) problems.push(...describe(providers.error.issues));
+
+  if (base.success) {
+    const b = base.data;
+    if (b.ALLOW_PLACEHOLDER_CONTENT && b.APP_ENV === "production") {
+      problems.push(
+        "ALLOW_PLACEHOLDER_CONTENT may be true only when APP_ENV is development or staging",
+      );
+    }
+    if (b.APP_ENV === "production") {
+      if (b.NODE_ENV !== "production") {
+        problems.push("NODE_ENV must be production when APP_ENV is production");
+      }
+      if (!b.APP_URL.startsWith("https://")) {
+        problems.push("APP_URL must use https when APP_ENV is production");
+      }
+    }
+  }
+
+  if (problems.length > 0 || !base.success || !providers.success) {
+    throw new EnvValidationError(problems);
+  }
+
+  return Object.freeze({
+    ...base.data,
+    ...providers.data,
+    isProduction: base.data.APP_ENV === "production",
+  });
+}
