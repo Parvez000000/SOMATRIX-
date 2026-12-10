@@ -18,6 +18,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # Throwaway database for integration tests (tests/db). The superuser
+      # here only exists in CI; tests themselves connect as somatrix_app.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          # No password: the container is reachable only from this CI job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -34,11 +51,13 @@ jobs:
       - name: Secret scan
         run: npm run secret-scan:all
 
-      - name: Lint
+      - name: Lint (includes the unsafe raw SQL ban)
         run: npm run lint
 
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Test
+      - name: Test (unit and database)
         run: npm test
+        env:
+          TEST_ADMIN_DATABASE_URL: postgresql://postgres@localhost:5432/postgres

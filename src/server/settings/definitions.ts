@@ -1,0 +1,55 @@
+/**
+ * Settings stored in the Setting table, with their validation and defaults.
+ * Pure module: used by the settings repository and the seed script.
+ *
+ * Charge values and rules are NEEDS CONFIRMATION by the founders.
+ * travelBufferMinutes and defaultVisitMinutes are starting values the
+ * founders must tune.
+ */
+import { z } from "zod";
+
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+
+export const SETTING_SCHEMAS = {
+  cancellationChargePaise: int(0, 1_000_000),
+  rescheduleChargePaise: int(0, 1_000_000),
+  chargeFromStatus: z.enum(["CONFIRMED", "VISIT_IN_PROGRESS"]),
+  visibilityHoursBefore: int(0, 72),
+  visibilityHoursAfter: int(0, 72),
+  travelBufferMinutes: int(0, 240),
+  defaultVisitMinutes: int(15, 480),
+} as const;
+
+export type SettingKey = keyof typeof SETTING_SCHEMAS;
+export type Settings = { [K in SettingKey]: z.output<(typeof SETTING_SCHEMAS)[K]> };
+
+export const DEFAULT_SETTINGS: Settings = Object.freeze({
+  cancellationChargePaise: 10000,
+  rescheduleChargePaise: 5000,
+  chargeFromStatus: "CONFIRMED",
+  visibilityHoursBefore: 24,
+  visibilityHoursAfter: 12,
+  travelBufferMinutes: 30,
+  defaultVisitMinutes: 60,
+});
+
+export const SETTING_KEYS = Object.keys(SETTING_SCHEMAS) as SettingKey[];
+
+export function isSettingKey(key: string): key is SettingKey {
+  return Object.hasOwn(SETTING_SCHEMAS, key);
+}
+
+/**
+ * Build Settings from stored rows. Unknown keys are ignored. A missing or
+ * invalid stored value falls back to the default, so a bad row can never
+ * widen practitioner visibility beyond the schema limits.
+ */
+export function resolveSettings(rows: { key: string; value: unknown }[]): Settings {
+  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+  for (const row of rows) {
+    if (!isSettingKey(row.key)) continue;
+    const parsed = SETTING_SCHEMAS[row.key].safeParse(row.value);
+    if (parsed.success) out[row.key] = parsed.data;
+  }
+  return out as Settings;
+}

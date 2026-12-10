@@ -91,6 +91,28 @@ const emailFrom = (name: string) =>
     { error: `${name} must be an email address or "Name <address>"` },
   );
 
+const KEY_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+
+/**
+ * Parse `id:base64key,id:base64key`. Returns null when malformed. Exported for
+ * the crypto module so both agree on the format.
+ */
+export function parseOldKeys(value: string): { id: string; key: Buffer }[] | null {
+  const out: { id: string; key: Buffer }[] = [];
+  for (const part of value.split(",")) {
+    const [id, b64, extra] = part.trim().split(":");
+    if (!id || !b64 || extra !== undefined || !KEY_ID_PATTERN.test(id)) return null;
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+    const key = Buffer.from(b64, "base64");
+    if (key.length !== ENCRYPTION_KEY_BYTES) return null;
+    if (out.some((k) => k.id === id)) return null;
+    out.push({ id, key });
+  }
+  return out;
+}
+
+const SSL_MODES_REQUIRED = ["require", "verify-ca", "verify-full"];
+
 /**
  * Variables that are always required, in every APP_ENV.
  */
@@ -105,9 +127,20 @@ const alwaysRequired = z.object({
   DATABASE_URL: urlWithProtocols("DATABASE_URL", ["postgres:", "postgresql:"]),
   SESSION_SECRET: secret("SESSION_SECRET"),
   FIELD_ENCRYPTION_KEY: base64Key("FIELD_ENCRYPTION_KEY", ENCRYPTION_KEY_BYTES),
-  FIELD_ENCRYPTION_KEY_ID: required("FIELD_ENCRYPTION_KEY_ID").regex(/^[A-Za-z0-9_-]{1,32}$/, {
+  FIELD_ENCRYPTION_KEY_ID: required("FIELD_ENCRYPTION_KEY_ID").regex(KEY_ID_PATTERN, {
     error: "FIELD_ENCRYPTION_KEY_ID must be 1 to 32 letters, digits, hyphens or underscores",
   }),
+  /**
+   * Retired encryption keys, still needed to decrypt old data during key
+   * rotation: comma-separated `id:base64key` pairs. Optional.
+   */
+  FIELD_ENCRYPTION_OLD_KEYS: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || parseOldKeys(v) !== null, {
+      error:
+        "FIELD_ENCRYPTION_OLD_KEYS must be comma-separated id:base64key pairs (32-byte keys, unique ids)",
+    }),
   PASSWORD_PEPPER: secret("PASSWORD_PEPPER"),
   VISIT_NOTES_ENABLED: booleanFlag("VISIT_NOTES_ENABLED"),
   COVERAGE_MODE: z.enum(["block"], { error: 'COVERAGE_MODE must be "block"' }).default("block"),
@@ -191,6 +224,26 @@ export function parseServerEnv(source: RawEnv): ServerEnv {
       problems.push(
         "ALLOW_PLACEHOLDER_CONTENT may be true only when APP_ENV is development or staging",
       );
+    }
+    if (b.FIELD_ENCRYPTION_OLD_KEYS) {
+      const ids = parseOldKeys(b.FIELD_ENCRYPTION_OLD_KEYS)?.map((k) => k.id) ?? [];
+      if (ids.includes(b.FIELD_ENCRYPTION_KEY_ID)) {
+        problems.push("FIELD_ENCRYPTION_OLD_KEYS must not reuse FIELD_ENCRYPTION_KEY_ID");
+      }
+    }
+    if (b.APP_ENV !== "development") {
+      // Database hardening (docs/DATABASE.md): TLS required and never a superuser login.
+      const db = new URL(b.DATABASE_URL);
+      if (!SSL_MODES_REQUIRED.includes(db.searchParams.get("sslmode") ?? "")) {
+        problems.push(
+          "DATABASE_URL must set sslmode=verify-full (or require / verify-ca) outside development",
+        );
+      }
+      if (decodeURIComponent(db.username) === "postgres") {
+        problems.push(
+          "DATABASE_URL must use the least-privilege app role, not postgres, outside development",
+        );
+      }
     }
     if (b.APP_ENV === "production") {
       if (b.NODE_ENV !== "production") {

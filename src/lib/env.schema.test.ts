@@ -38,6 +38,7 @@ const prodEnv = {
   APP_ENV: "production",
   NODE_ENV: "production",
   APP_URL: "https://somatrix.example.com",
+  DATABASE_URL: "postgresql://somatrix_app:pass@db.example.com:5432/somatrix?sslmode=verify-full",
 };
 
 function problemsFor(source: Record<string, string | undefined>): string[] {
@@ -205,5 +206,39 @@ describe("parseServerEnv", () => {
       expect(error).toBeInstanceOf(EnvValidationError);
       expect((error as Error).message).not.toContain(leaky);
     }
+  });
+
+  it("requires TLS on the database connection outside development", () => {
+    const noSsl = {
+      ...prodEnv,
+      DATABASE_URL: "postgresql://somatrix_app:pass@db.example.com/somatrix",
+    };
+    expect(problemsFor(noSsl).join("\n")).toMatch(/DATABASE_URL must set sslmode/);
+    expect(
+      problemsFor({ ...noSsl, APP_ENV: "staging", NODE_ENV: "production" }).join("\n"),
+    ).toMatch(/sslmode/);
+    expect(() => parseServerEnv({ ...devEnv, DATABASE_URL: noSsl.DATABASE_URL })).not.toThrow();
+  });
+
+  it("rejects the postgres superuser login outside development", () => {
+    const su = {
+      ...prodEnv,
+      DATABASE_URL: "postgresql://postgres:pass@db.example.com/somatrix?sslmode=require",
+    };
+    expect(problemsFor(su).join("\n")).toMatch(/least-privilege app role/);
+  });
+
+  it("parses retired encryption keys and rejects malformed ones", () => {
+    const old = Buffer.alloc(32, 9).toString("base64");
+    const env = parseServerEnv({ ...devEnv, FIELD_ENCRYPTION_OLD_KEYS: `k0:${old}` });
+    expect(env.FIELD_ENCRYPTION_OLD_KEYS).toBe(`k0:${old}`);
+    for (const bad of ["k0", `k0:${old}:x`, "k0:short", `k0:${old},k0:${old}`, `bad id:${old}`]) {
+      expect(problemsFor({ ...devEnv, FIELD_ENCRYPTION_OLD_KEYS: bad })[0]).toMatch(
+        /^FIELD_ENCRYPTION_OLD_KEYS/,
+      );
+    }
+    expect(problemsFor({ ...devEnv, FIELD_ENCRYPTION_OLD_KEYS: `k1:${old}` })[0]).toMatch(
+      /must not reuse/,
+    );
   });
 });

@@ -1,0 +1,213 @@
+/**
+ * Services. Every create, update and activate path runs the wet cupping
+ * guard (src/server/services/serviceGuard.ts). There is no other write path.
+ */
+import "server-only";
+
+import { z } from "zod";
+
+import type { Prisma } from "@/generated/prisma/client";
+import { type Actor, requireRole } from "@/server/authz/actor";
+import { db } from "@/server/db";
+import type { AdminServiceDTO, PublicServiceDTO } from "@/server/dto/catalog";
+import { NotFoundError, parseInput } from "@/server/errors";
+import { assertServiceAllowed, isExcludedServiceText } from "@/server/services/serviceGuard";
+
+import { writeAudit } from "./audit";
+
+/**
+ * A practitioner who can make a NEEDS_APPROVED_PRACTITIONER service public:
+ * active account, identity verified, VERIFIED profile, approval not revoked.
+ */
+export const eligibleApprovalWhere = {
+  revokedAt: null,
+  practitioner: {
+    status: "VERIFIED",
+    identityVerifiedAt: { not: null },
+    user: { status: "ACTIVE" },
+  },
+} satisfies Prisma.ServiceApprovalWhereInput;
+
+/** Services that may be shown and requested publicly. */
+export const publicServiceWhere = {
+  isActive: true,
+  OR: [
+    { visibilityRule: "ALWAYS" },
+    {
+      visibilityRule: "NEEDS_APPROVED_PRACTITIONER",
+      approvals: { some: eligibleApprovalWhere },
+    },
+  ],
+} satisfies Prisma.ServiceWhereInput;
+
+type ServiceRow = Prisma.ServiceGetPayload<object>;
+
+function toPublic(s: ServiceRow): PublicServiceDTO {
+  return {
+    id: s.id,
+    slug: s.slug,
+    name: s.name,
+    description: s.description,
+    defaultDurationMinutes: s.defaultDurationMinutes,
+    feeGuidanceMinPaise: s.feeGuidanceMinPaise,
+    feeGuidanceMaxPaise: s.feeGuidanceMaxPaise,
+  };
+}
+
+function notExcluded(s: { name: string; slug: string }): boolean {
+  // Belt and braces: never publish an excluded service, even if one got in.
+  return !isExcludedServiceText(s.name) && !isExcludedServiceText(s.slug);
+}
+
+/** Anyone (guest included). */
+export async function listPublicServices(_actor: Actor): Promise<PublicServiceDTO[]> {
+  const rows = await db.service.findMany({
+    where: publicServiceWhere,
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  return rows.filter(notExcluded).map(toPublic);
+}
+
+/** ADMIN only. */
+export async function listServicesForAdmin(actor: Actor): Promise<AdminServiceDTO[]> {
+  requireRole(actor, ["ADMIN"]);
+  const [rows, publicIds] = await Promise.all([
+    db.service.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    db.service.findMany({ where: publicServiceWhere, select: { id: true } }),
+  ]);
+  const listed = new Set(publicIds.map((r) => r.id));
+  return rows.map((s) => ({
+    ...toPublic(s),
+    visibilityRule: s.visibilityRule,
+    isActive: s.isActive,
+    sortOrder: s.sortOrder,
+    isPubliclyListed: listed.has(s.id) && notExcluded(s),
+  }));
+}
+
+const paise = z.number().int().min(0).max(10_000_000).nullable();
+
+const serviceFields = {
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(60)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { error: "Use lowercase letters, digits and hyphens." }),
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().min(1).max(1000),
+  visibilityRule: z.enum(["ALWAYS", "NEEDS_APPROVED_PRACTITIONER"]),
+  defaultDurationMinutes: z.number().int().min(15).max(480),
+  feeGuidanceMinPaise: paise.default(null),
+  feeGuidanceMaxPaise: paise.default(null),
+  sortOrder: z.number().int().min(0).max(10_000).default(0),
+};
+
+const feeOrder = (v: {
+  feeGuidanceMinPaise?: number | null;
+  feeGuidanceMaxPaise?: number | null;
+}) =>
+  v.feeGuidanceMinPaise == null ||
+  v.feeGuidanceMaxPaise == null ||
+  v.feeGuidanceMinPaise <= v.feeGuidanceMaxPaise;
+
+const createServiceSchema = z.strictObject(serviceFields).refine(feeOrder, {
+  error: "Minimum fee must not be above the maximum.",
+  path: ["feeGuidanceMinPaise"],
+});
+
+const updateServiceSchema = z
+  .strictObject({
+    slug: serviceFields.slug.optional(),
+    name: serviceFields.name.optional(),
+    description: serviceFields.description.optional(),
+    visibilityRule: serviceFields.visibilityRule.optional(),
+    defaultDurationMinutes: serviceFields.defaultDurationMinutes.optional(),
+    feeGuidanceMinPaise: paise.optional(),
+    feeGuidanceMaxPaise: paise.optional(),
+    sortOrder: z.number().int().min(0).max(10_000).optional(),
+  })
+  .refine(feeOrder, {
+    error: "Minimum fee must not be above the maximum.",
+    path: ["feeGuidanceMinPaise"],
+  });
+
+/** ADMIN only. New services start inactive. */
+export async function createService(actor: Actor, input: unknown): Promise<AdminServiceDTO> {
+  requireRole(actor, ["ADMIN"]);
+  const data = parseInput(createServiceSchema, input);
+  assertServiceAllowed(data);
+  const created = await db.$transaction(async (tx) => {
+    const s = await tx.service.create({ data: { ...data, isActive: false } });
+    await writeAudit(tx, actor, {
+      action: "service.create",
+      targetType: "Service",
+      targetId: s.id,
+    });
+    return s;
+  });
+  return (await listServicesForAdmin(actor)).find((s) => s.id === created.id)!;
+}
+
+/** ADMIN only. */
+export async function updateService(
+  actor: Actor,
+  serviceId: string,
+  input: unknown,
+): Promise<AdminServiceDTO> {
+  requireRole(actor, ["ADMIN"]);
+  const id = parseInput(z.uuid(), serviceId);
+  const patch = parseInput(updateServiceSchema, input);
+  await db.$transaction(async (tx) => {
+    const current = await tx.service.findUnique({ where: { id } });
+    if (!current) throw new NotFoundError();
+    // Validate the merged result as a whole (fee order, guard).
+    const next = parseInput(createServiceSchema, {
+      slug: patch.slug ?? current.slug,
+      name: patch.name ?? current.name,
+      description: patch.description ?? current.description,
+      visibilityRule: patch.visibilityRule ?? current.visibilityRule,
+      defaultDurationMinutes: patch.defaultDurationMinutes ?? current.defaultDurationMinutes,
+      feeGuidanceMinPaise:
+        patch.feeGuidanceMinPaise !== undefined
+          ? patch.feeGuidanceMinPaise
+          : current.feeGuidanceMinPaise,
+      feeGuidanceMaxPaise:
+        patch.feeGuidanceMaxPaise !== undefined
+          ? patch.feeGuidanceMaxPaise
+          : current.feeGuidanceMaxPaise,
+      sortOrder: patch.sortOrder ?? current.sortOrder,
+    });
+    assertServiceAllowed(next);
+    await tx.service.update({ where: { id }, data: patch });
+    await writeAudit(tx, actor, { action: "service.update", targetType: "Service", targetId: id });
+  });
+  return (await listServicesForAdmin(actor)).find((s) => s.id === id)!;
+}
+
+/**
+ * ADMIN only. Activating (publishing) re-runs the guard. A
+ * NEEDS_APPROVED_PRACTITIONER service is only listed publicly once an
+ * eligible practitioner is approved for it (see publicServiceWhere).
+ */
+export async function setServiceActive(
+  actor: Actor,
+  serviceId: string,
+  isActive: boolean,
+): Promise<AdminServiceDTO> {
+  requireRole(actor, ["ADMIN"]);
+  const id = parseInput(z.uuid(), serviceId);
+  const active = parseInput(z.boolean(), isActive);
+  await db.$transaction(async (tx) => {
+    const current = await tx.service.findUnique({ where: { id } });
+    if (!current) throw new NotFoundError();
+    if (active) assertServiceAllowed(current);
+    await tx.service.update({ where: { id }, data: { isActive: active } });
+    await writeAudit(tx, actor, {
+      action: active ? "service.activate" : "service.deactivate",
+      targetType: "Service",
+      targetId: id,
+    });
+  });
+  return (await listServicesForAdmin(actor)).find((s) => s.id === id)!;
+}
