@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 
+/**
+ * Development-only routes live in files named `page.dev.tsx`. They are part
+ * of the app only when APP_ENV=development at build time, so they are never
+ * built for staging or production (the page also checks APP_ENV at runtime).
+ */
+const devOnlyPages = process.env.APP_ENV === "development";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  pageExtensions: devOnlyPages ? ["tsx", "ts", "dev.tsx"] : ["tsx", "ts"],
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {

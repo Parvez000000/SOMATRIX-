@@ -1,0 +1,127 @@
+import { expect, test } from "@playwright/test";
+
+import { PUBLIC_PATHS } from "../../src/lib/publicPaths";
+
+test.describe("Services page", () => {
+  test("hides Chiropractic care and Dry cupping therapy when no qualifying practitioner exists", async ({
+    page,
+  }) => {
+    // The e2e database has both services ACTIVE but no approved practitioner (scripts/e2e/prepare-db.mjs).
+    await page.goto("/services");
+    const list = page.getByTestId("service-list");
+    await expect(list.getByRole("heading", { name: "Physiotherapy home visit" })).toBeVisible();
+    const text = await page.locator("main").innerText();
+    expect(text).not.toMatch(/chiropractic/i);
+    expect(text).not.toMatch(/cupping/i);
+  });
+
+  test("lists the concerns separately, as reasons for an assessment", async ({ page }) => {
+    await page.goto("/services");
+    await expect(page.getByRole("heading", { name: "Common concerns" })).toBeVisible();
+    await expect(page.getByText("Cervical / neck pain")).toBeVisible();
+    await expect(page.getByText(/not a promise that it can be treated/)).toBeVisible();
+  });
+});
+
+test.describe("pin code check", () => {
+  test("says when a pin code is covered, with the locality", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Your pin code").fill("110017");
+    await page.getByRole("button", { name: "Check" }).click();
+    await expect(page.getByText("Yes, we visit E2E test locality (110017).")).toBeVisible();
+  });
+
+  test("says politely when a pin code is not covered", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Your pin code").fill("400001");
+    await page.getByRole("button", { name: "Check" }).click();
+    await expect(page.getByText("We do not visit 400001 yet.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "contact us" })).toBeVisible();
+  });
+
+  test("explains a malformed pin code without calling the server", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Your pin code").fill("0123");
+    await page.getByRole("button", { name: "Check" }).click();
+    await expect(page.getByText(/Enter your 6-digit pin code/)).toBeVisible();
+  });
+
+  test("the endpoint answers only covered/locality, and refuses other sites and bad input", async ({
+    request,
+    baseURL,
+  }) => {
+    const ok = await request.post("/api/coverage-check", {
+      data: { pinCode: "110017" },
+      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin" },
+    });
+    expect(ok.status()).toBe(200);
+    expect(await ok.json()).toEqual({ covered: true, locality: "E2E test locality" });
+
+    const cross = await request.post("/api/coverage-check", {
+      data: { pinCode: "110017" },
+      headers: { Origin: "https://example.com", "Sec-Fetch-Site": "cross-site" },
+    });
+    expect(cross.status()).toBe(403);
+
+    const extra = await request.post("/api/coverage-check", {
+      data: { pinCode: "110017", admin: true },
+      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin" },
+    });
+    expect(extra.status()).toBe(400);
+
+    const get = await request.get("/api/coverage-check?pinCode=110017");
+    expect(get.status()).toBe(405);
+  });
+});
+
+test.describe("contact form", () => {
+  test("shows plain errors, then sends the message", async ({ page }) => {
+    await page.goto("/contact");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Please check the form")).toBeVisible();
+    await expect(page.getByText(/Your name is required/)).toBeVisible();
+
+    await page.getByLabel("Your name").fill("E2E Tester");
+    await page.getByLabel(/Mobile number/).fill("9876543210");
+    await page.getByLabel("Your message").fill("Do you visit Saket?");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Message sent")).toBeVisible();
+  });
+});
+
+test.describe("SEO basics", () => {
+  test("robots.txt and sitemap.xml list only public pages", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    expect(robots).toMatch(/Sitemap: .*\/sitemap\.xml/);
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]!).pathname);
+    expect(locs.sort()).toEqual([...PUBLIC_PATHS].sort());
+    for (const text of [robots, sitemap]) {
+      expect(text).not.toMatch(
+        /\/(admin|ops|account|practitioner\/|login|signup|invite|reset-password|verify-email|security|design-system|book)\b/,
+      );
+    }
+  });
+
+  test("each public page has its own title and description", async ({ page }) => {
+    const titles = new Set<string>();
+    for (const path of PUBLIC_PATHS) {
+      await page.goto(path);
+      const title = await page.title();
+      expect(title, path).toMatch(/SOMATRIX/);
+      titles.add(title);
+      await expect(page.locator('meta[name="description"]'), path).toHaveAttribute(
+        "content",
+        /.{40,}/,
+      );
+    }
+    expect(titles.size).toBe(PUBLIC_PATHS.length);
+  });
+
+  test("unknown pages answer 404 with a reference", async ({ page }) => {
+    const res = await page.goto("/this-page-does-not-exist");
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "We could not find that page" })).toBeVisible();
+    await expect(page.getByText(/Reference: [0-9a-f-]{36}/)).toBeVisible();
+  });
+});

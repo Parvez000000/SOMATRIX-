@@ -1,0 +1,51 @@
+/**
+ * End-to-end tests (tests/e2e): accessibility (axe), copy rules and the
+ * public pages, against a production build. Run with `npm run test:e2e`
+ * (needs TEST_ADMIN_DATABASE_URL, like the database tests).
+ */
+import { randomBytes } from "node:crypto";
+
+import { defineConfig, devices } from "@playwright/test";
+
+import { e2eUrls } from "./scripts/e2e/db.mjs";
+
+const PORT = 3100;
+const baseURL = `http://localhost:${PORT}`;
+const admin =
+  process.env.TEST_ADMIN_DATABASE_URL ?? "postgresql://postgres@localhost:5432/postgres";
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
+  use: { baseURL, trace: "off" },
+  projects: [
+    {
+      name: "phone-375",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 812 }, isMobile: false },
+    },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
+    },
+  ],
+  webServer: {
+    command: `npm run build && npx next start -p ${PORT}`,
+    url: `${baseURL}/robots.txt`,
+    timeout: 300_000,
+    reuseExistingServer: !process.env.CI,
+    stdout: "pipe",
+    env: {
+      APP_ENV: "development",
+      APP_URL: baseURL,
+      DATABASE_URL: e2eUrls(admin).app,
+      SESSION_SECRET: randomBytes(32).toString("base64"),
+      FIELD_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
+      FIELD_ENCRYPTION_KEY_ID: "e2e",
+      PASSWORD_PEPPER: randomBytes(32).toString("base64"),
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
+  },
+});

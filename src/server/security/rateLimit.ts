@@ -1,6 +1,7 @@
 /**
  * Rate limiting hook (Part 3). Called on login, signup, password reset,
- * verification resend and invitation acceptance. Part 11 replaces the body
+ * verification resend, invitation acceptance, the public pin code check and
+ * the contact form. Part 11 replaces the body
  * with the real Redis (Upstash) implementation; call sites do not change.
  *
  * Keys must not contain personal data in clear: pass an IP hash, or use
@@ -13,7 +14,14 @@ import { createHmac } from "node:crypto";
 import { env } from "@/lib/env";
 
 export type RateLimitTier =
-  "login" | "signup" | "passwordReset" | "verificationResend" | "invitationAccept" | "mfa";
+  | "login"
+  | "signup"
+  | "passwordReset"
+  | "verificationResend"
+  | "invitationAccept"
+  | "mfa"
+  | "coverageCheck"
+  | "contactMessage";
 
 export class RateLimitedError extends Error {
   readonly code = "RATE_LIMITED";
