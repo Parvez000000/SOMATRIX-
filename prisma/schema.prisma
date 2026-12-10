@@ -194,6 +194,8 @@ enum ConsentType {
   CHARGE_RULES
   PRACTITIONER_SHARE
   PRACTITIONER_DISPLAY
+  /// A parent or guardian making a request for someone under 18 (Part 6).
+  GUARDIAN_DECLARATION
 }
 
 enum ContactMessageStatus {

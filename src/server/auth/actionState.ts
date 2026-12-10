@@ -7,8 +7,15 @@ import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
 
+import { BotCheckFailedError } from "@/lib/providers/botCheck";
 import { StorageNotConfiguredError } from "@/lib/providers/storage";
-import { ExcludedServiceError, NotFoundError, ValidationError } from "@/server/errors";
+import {
+  ExcludedServiceError,
+  NotFoundError,
+  OutOfCoverageError,
+  ValidationError,
+} from "@/server/errors";
+import { ChangeNotAllowedError, TooManyOpenRequestsError } from "@/server/repositories/bookings";
 import { FreshTotpError } from "@/server/repositories/mfa";
 import { AlreadyApprovedError, PractitionerStatusError } from "@/server/repositories/practitioners";
 import { LastAdminError } from "@/server/repositories/staff";
@@ -16,6 +23,10 @@ import type { RequestContext } from "@/server/requestContext";
 import { RateLimitedError } from "@/server/security/rateLimit";
 
 import type { FormState } from "./formState";
+
+/** Shown when a pin code is outside the confirmed coverage list. Never promise a visit there. */
+export const OUT_OF_COVERAGE_MESSAGE =
+  "We do not cover this area yet. We only accept requests where we can send a verified practitioner.";
 
 export function errorToFormState(err: unknown, ctx: RequestContext): FormState {
   unstable_rethrow(err);
@@ -25,8 +36,18 @@ export function errorToFormState(err: unknown, ctx: RequestContext): FormState {
   if (err instanceof FreshTotpError) {
     return { status: "error", message: err.message, fieldErrors: { totpCode: [err.message] } };
   }
+  if (err instanceof OutOfCoverageError) {
+    return {
+      status: "error",
+      message: OUT_OF_COVERAGE_MESSAGE,
+      fieldErrors: { pinCode: [OUT_OF_COVERAGE_MESSAGE] },
+    };
+  }
   if (
     err instanceof RateLimitedError ||
+    err instanceof TooManyOpenRequestsError ||
+    err instanceof ChangeNotAllowedError ||
+    err instanceof BotCheckFailedError ||
     err instanceof LastAdminError ||
     err instanceof ExcludedServiceError ||
     err instanceof AlreadyApprovedError ||

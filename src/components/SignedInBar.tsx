@@ -5,7 +5,7 @@ import { logoutAction } from "@/app/_actions/auth";
 /** Small bar for signed-in areas: who is signed in, security settings, sign out. */
 export function SignedInBar({ name, roleLabel }: { name: string; roleLabel: string }) {
   return (
-    <div className="border-b border-[#DDD3C3] bg-[#EFE6D8] px-6 py-3 text-[#2E3732]">
+    <header className="border-b border-[#DDD3C3] bg-[#EFE6D8] px-6 py-3 text-[#2E3732]">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
         <p>
           Signed in as <strong>{name}</strong> ({roleLabel})
@@ -21,7 +21,7 @@ export function SignedInBar({ name, roleLabel }: { name: string; roleLabel: stri
           </form>
         </div>
       </div>
-    </div>
+    </header>
   );
 }
 

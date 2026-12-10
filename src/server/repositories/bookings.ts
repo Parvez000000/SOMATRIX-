@@ -1,6 +1,7 @@
 /**
  * Booking repository. Every function takes an Actor and scopes by it:
- *  - guests read a booking only with its reference AND tracking token;
+ *  - guests read a booking's tracking view only with its reference AND the
+ *    mobile number used for the request (then through a short-lived grant);
  *  - customers read only bookings linked to their own account;
  *  - practitioners read only bookings assigned to them, after
  *    practitioner-sharing consent, and see visit details only inside the
@@ -11,25 +12,27 @@
  */
 import "server-only";
 
+import { createHash, timingSafeEqual } from "node:crypto";
+
 import { z } from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
 import type { ConsentType } from "@/generated/prisma/enums";
 import { fieldCipher } from "@/lib/security/fieldCipher";
-import { generateToken, hashToken, tokenMatchesHash } from "@/lib/security/tokens";
 import {
   formatReferenceCode,
   generateReferenceCode,
   parseReferenceCode,
 } from "@/lib/utils/referenceCode";
-import { daysBetween, dateOnlyToDb, dbDateToString, istDateString } from "@/lib/utils/time";
-import { indianMobile, optionalText, pinCode, requiredText } from "@/lib/validation/common";
+import { dateOnlyToDb, dbDateToString } from "@/lib/utils/time";
+import { indianMobile } from "@/lib/validation/common";
 import {
   type Actor,
   ForbiddenError,
   hasRole,
   OPERATIONS_ROLES,
   requireRole,
+  type UserActor,
 } from "@/server/authz/actor";
 import { authorize, type BookingResource, can } from "@/server/authz/can";
 import { type PractitionerAccess, practitionerAccess } from "@/server/authz/visibility";
@@ -37,14 +40,22 @@ import { db, type Tx } from "@/server/db";
 import type {
   BookingCreatedDTO,
   CustomerBookingDTO,
-  GuestBookingDTO,
+  BookingSummaryDTO,
   PractitionerBookingSummaryDTO,
   PractitionerPublicDTO,
   StaffBookingDTO,
+  TrackingBookingDTO,
 } from "@/server/dto/booking";
-import { parseInput, ValidationError } from "@/server/errors";
+import {
+  canRequestChange,
+  chargeForCustomerChange,
+  type ChargeSettings,
+} from "@/server/bookings/charges";
+import { mentionsServiceNotOffered, mentionsUrgentKeyword } from "@/server/bookings/flags";
+import type { BookingRequest, ChangeRequestInput } from "@/server/bookings/requestSchema";
+import { NotFoundError, ValidationError } from "@/server/errors";
 import { CHARGE_RULES_VERSION, PRIVACY_NOTICE_VERSION } from "@/server/policies";
-import { assertServiceAllowed, mentionsExcludedService } from "@/server/services/serviceGuard";
+import { assertServiceAllowed } from "@/server/services/serviceGuard";
 
 import { writeAudit } from "./audit";
 import { assertCovered } from "./coverage";
@@ -61,61 +72,37 @@ const ENC = {
   accessInstructions: "Booking.accessInstructions",
 } as const;
 
-const MAX_DAYS_AHEAD = 60;
-const DUPLICATE_LOOKBACK_DAYS = 7;
+/** possibleDuplicate: same mobile and same service within this window. */
+const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** A mobile number may have at most this many open requests. */
+export const MAX_OPEN_REQUESTS_PER_MOBILE = 3;
 const OPEN_STATUSES = [
   "REQUEST_RECEIVED",
   "AWAITING_CUSTOMER_CALL",
   "AVAILABILITY_CHECKED",
   "PRACTITIONER_ASSIGNED",
   "CONFIRMED",
+  "VISIT_IN_PROGRESS",
   "RESCHEDULED",
 ] as const;
 
+export class TooManyOpenRequestsError extends Error {
+  readonly code = "TOO_MANY_OPEN_REQUESTS";
+  constructor() {
+    super(
+      `There are already ${MAX_OPEN_REQUESTS_PER_MOBILE} open requests for this mobile number. Our team will contact you about them. You can follow them on the Track page, or contact us if you need something else.`,
+    );
+    this.name = "TooManyOpenRequestsError";
+  }
+}
+
 // ------------------------------------------------------------------ create
 
-export const createBookingSchema = z
-  .strictObject({
-    contactName: requiredText(80, "Your name"),
-    contactMobile: indianMobile,
-    bookingFor: z.enum(["SELF", "SOMEONE_ELSE"]),
-    patientName: optionalText(80),
-    patientAgeBand: z.enum(["UNDER_18", "AGE_18_59", "AGE_60_PLUS"]),
-    /** Omit both serviceId and concernId for "Not sure, help me choose". */
-    serviceId: z.uuid().optional(),
-    concernId: z.uuid().optional(),
-    addressLine: requiredText(300, "Address"),
-    landmark: optionalText(120),
-    locality: requiredText(80, "Locality"),
-    pinCode,
-    accessInstructions: optionalText(300),
-    concernText: optionalText(500),
-    existingCondition: optionalText(300),
-    accessibilityNeeds: optionalText(300),
-    preferredDate: z.iso.date(),
-    preferredTimeSlot: z.enum(["MORNING", "AFTERNOON", "EVENING"]),
-    timeFlexible: z.boolean().default(false),
-    contactConsent: z.literal(true, { error: "Please agree so our team can contact you." }),
-    privacyNoticeAccepted: z.literal(true, { error: "Please read and accept the privacy notice." }),
-    emergencyAcknowledged: z.literal(true, {
-      error: "Please confirm you understand SOMATRIX is not an emergency service.",
-    }),
-    chargeRulesAcknowledged: z.literal(true, {
-      error: "Please confirm you have read the cancellation and rescheduling charges.",
-    }),
-    practitionerShareConsent: z.boolean().default(false),
-  })
-  .superRefine((v, ctx) => {
-    if (v.bookingFor === "SOMEONE_ELSE" && !v.patientName) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["patientName"],
-        message: "Please enter the name of the person the visit is for.",
-      });
-    }
-  });
-
-export type CreateBookingInput = z.input<typeof createBookingSchema>;
+/** Facts the booking service has already worked out (settings, time). */
+export interface BookingRecordContext {
+  now: Date;
+  urgentKeywords: readonly string[];
+}
 
 async function uniqueReferenceCode(tx: Tx): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -130,52 +117,43 @@ async function uniqueReferenceCode(tx: Tx): Promise<string> {
 }
 
 /**
- * Guests and customers. Records the request as REQUEST_RECEIVED; it is never
- * "confirmed" here. Rejects pin codes outside active coverage and services
- * that are not publicly offered (wet cupping can never be one).
+ * Internal: called only by src/server/services/bookingService.ts, which has
+ * already checked the actor and validated the input with the strict schema.
+ * Inside one transaction this re-checks coverage, that the service is listed
+ * publicly (never trusting the list the client saw) and the wet cupping guard,
+ * applies the open-request limit, sets the staff flags, encrypts the
+ * sensitive fields and records the event and consents. The request is
+ * REQUEST_RECEIVED; it is never "confirmed" here.
  */
-export async function createBookingRequest(
+export async function insertBookingRequest(
   actor: Actor,
-  input: unknown,
-  now: Date = new Date(),
+  data: BookingRequest,
+  ctx: BookingRecordContext,
 ): Promise<BookingCreatedDTO> {
   if (actor.kind === "user" && actor.role !== "CUSTOMER") throw new ForbiddenError();
-  const data = parseInput(createBookingSchema, input);
-
-  const today = istDateString(now);
-  const ahead = daysBetween(today, data.preferredDate);
-  if (ahead < 0 || ahead > MAX_DAYS_AHEAD) {
-    throw new ValidationError(
-      new z.ZodError([
-        {
-          code: "custom",
-          path: ["preferredDate"],
-          message: `Please choose a date from today up to ${MAX_DAYS_AHEAD} days ahead.`,
-          input: undefined,
-        },
-      ]),
-    );
-  }
-
-  const serviceNotOffered = mentionsExcludedService(
+  const { now } = ctx;
+  const freeText = [
     data.concernText,
     data.existingCondition,
     data.accessibilityNeeds,
     data.accessInstructions,
-  );
-  const guestAccessToken = actor.kind === "guest" ? generateToken() : null;
+    data.landmark,
+  ];
+  const possibleUrgent = mentionsUrgentKeyword(freeText, ctx.urgentKeywords);
 
   const created = await db.$transaction(async (tx) => {
+    // One request at a time per mobile number, so the open-request limit holds
+    // under concurrent submits. The key is a hash computed by PostgreSQL.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"booking:" + data.contactMobile}))::text AS locked`;
+
     await assertCovered(tx, data.pinCode);
 
-    // Re-check the service now, with the same rule as the public list
-    // (getPublicServices). Never trust the list the client saw.
     if (data.serviceId) {
       const service = await tx.service.findFirst({
         where: { id: data.serviceId, ...publicServiceWhere(now) },
         select: { name: true, slug: true },
       });
-      if (!service) throw notOffered("serviceId");
+      if (!service) throw notOffered("need");
       assertServiceAllowed(service);
     }
     if (data.concernId) {
@@ -183,24 +161,37 @@ export async function createBookingRequest(
         where: { id: data.concernId, isActive: true },
         select: { id: true },
       });
-      if (!concern) throw notOffered("concernId");
+      if (!concern) throw notOffered("need");
     }
 
-    const lookback = new Date(now.getTime() - DUPLICATE_LOOKBACK_DAYS * 86_400_000);
+    const openCount = await tx.booking.count({
+      where: { contactMobileE164: data.contactMobile, status: { in: [...OPEN_STATUSES] } },
+    });
+    if (openCount >= MAX_OPEN_REQUESTS_PER_MOBILE) throw new TooManyOpenRequestsError();
+
     const possibleDuplicate =
       (await tx.booking.count({
         where: {
           contactMobileE164: data.contactMobile,
-          createdAt: { gte: lookback },
-          status: { in: [...OPEN_STATUSES] },
+          requestedServiceId: data.serviceId ?? null,
+          ...(data.serviceId ? {} : { concernId: data.concernId ?? null }),
+          createdAt: { gte: new Date(now.getTime() - DUPLICATE_WINDOW_MS) },
         },
       })) > 0;
+
+    const unlisted = await tx.service.findMany({
+      where: { NOT: publicServiceWhere(now) },
+      select: { name: true },
+    });
+    const serviceNotOffered = mentionsServiceNotOffered(
+      freeText,
+      unlisted.map((u) => u.name),
+    );
 
     const referenceCode = await uniqueReferenceCode(tx);
     const booking = await tx.booking.create({
       data: {
         referenceCode,
-        guestAccessTokenHash: guestAccessToken ? hashToken(guestAccessToken) : null,
         userId: actor.kind === "user" ? actor.userId : null,
         contactName: data.contactName,
         contactMobileE164: data.contactMobile,
@@ -230,9 +221,12 @@ export async function createBookingRequest(
         preferredTimeSlot: data.preferredTimeSlot,
         timeFlexible: data.timeFlexible,
         possibleDuplicate,
+        possibleUrgent,
         serviceNotOffered,
         contactConsentAt: now,
         emergencyAckAt: now,
+        // The charge rules and the privacy notice link are shown on the form
+        // right above the send button; sending records that they were shown.
         chargeRulesAckAt: now,
         privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
         practitionerShareConsentAt: data.practitionerShareConsent ? now : null,
@@ -249,6 +243,8 @@ export async function createBookingRequest(
     ];
     if (data.practitionerShareConsent)
       consentTypes.push(["PRACTITIONER_SHARE", PRIVACY_NOTICE_VERSION]);
+    if (data.patientAgeBand === "UNDER_18")
+      consentTypes.push(["GUARDIAN_DECLARATION", PRIVACY_NOTICE_VERSION]);
     const consents: Prisma.ConsentRecordCreateManyInput[] = consentTypes.map(([type, version]) => ({
       type,
       policyVersion: version,
@@ -265,7 +261,8 @@ export async function createBookingRequest(
         toStatus: "REQUEST_RECEIVED",
         actorUserId: actor.kind === "user" ? actor.userId : null,
         actorRole: actor.kind === "user" ? actor.role : "GUEST",
-        metadata: { possibleDuplicate, serviceNotOffered },
+        createdAt: now,
+        metadata: { possibleDuplicate, possibleUrgent, serviceNotOffered },
       },
     });
 
@@ -281,7 +278,6 @@ export async function createBookingRequest(
     bookingId: created.id,
     reference: formatReferenceCode(created.referenceCode),
     status: created.status,
-    guestAccessToken,
   };
 }
 
@@ -352,7 +348,7 @@ function serviceNameOf(b: BookingRow): string | null {
   return b.finalService?.name ?? b.requestedService?.name ?? null;
 }
 
-function toGuestDTO(b: BookingRow): GuestBookingDTO {
+function toSummaryDTO(b: BookingRow): BookingSummaryDTO {
   return {
     id: b.id,
     reference: formatReferenceCode(b.referenceCode),
@@ -373,7 +369,7 @@ function toGuestDTO(b: BookingRow): GuestBookingDTO {
 
 function toCustomerDTO(b: BookingRow): CustomerBookingDTO {
   return {
-    ...toGuestDTO(b),
+    ...toSummaryDTO(b),
     contactName: b.contactName,
     contactMobileE164: b.contactMobileE164,
     bookingFor: b.bookingFor,
@@ -419,26 +415,245 @@ function toStaffDTO(b: BookingRow): StaffBookingDTO {
   };
 }
 
-// ------------------------------------------------------------------ guests
+// ------------------------------------------------------------------ tracking (guests and customers)
+
+const trackingInclude = {
+  ...bookingInclude,
+  events: {
+    where: { toStatus: { not: null } },
+    select: { toStatus: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  },
+  charges: { where: { status: "PENDING" }, select: { type: true, amountPaise: true } },
+  changeRequests: {
+    where: { status: "OPEN", initiatedBy: "CUSTOMER" },
+    select: { type: true, requestedNewDate: true, requestedNewTimeSlot: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  },
+} satisfies Prisma.BookingInclude;
+
+type TrackingRow = Prisma.BookingGetPayload<{ include: typeof trackingInclude }>;
+
+const VISIT_SHOWN_FROM: readonly string[] = ["CONFIRMED", "VISIT_IN_PROGRESS", "COMPLETED"];
 
 /**
- * Anyone holding the reference and the tracking token. Returns null (never
- * "forbidden") when either is wrong, so a reference alone reveals nothing.
+ * The tracking view. Built field by field from an allow-list: it never reads
+ * the encrypted columns, contact details or flags.
  */
-export async function getBookingForGuest(
-  _actor: Actor,
+function toTrackingDTO(b: TrackingRow, settings: ChargeSettings): TrackingBookingDTO {
+  return {
+    id: b.id,
+    reference: formatReferenceCode(b.referenceCode),
+    status: b.status,
+    serviceName: serviceNameOf(b),
+    preferredDate: dbDateToString(b.preferredDate),
+    preferredTimeSlot: b.preferredTimeSlot,
+    timeFlexible: b.timeFlexible,
+    createdAt: b.createdAt,
+    timeline: b.events.flatMap((e) =>
+      e.toStatus ? [{ status: e.toStatus, at: e.createdAt }] : [],
+    ),
+    practitioner: practitionerForCustomer(b),
+    visit: VISIT_SHOWN_FROM.includes(b.status)
+      ? {
+          arrivalWindowStart: b.arrivalWindowStart,
+          arrivalWindowEnd: b.arrivalWindowEnd,
+          quotedFeePaise: b.quotedFeePaise,
+        }
+      : null,
+    pendingCharges: b.charges.map((c) => ({ type: c.type, amountPaise: c.amountPaise })),
+    openChangeRequests: b.changeRequests.map((c) => ({
+      type: c.type,
+      newDate: c.requestedNewDate ? dbDateToString(c.requestedNewDate) : null,
+      newTimeSlot: c.requestedNewTimeSlot,
+      createdAt: c.createdAt,
+    })),
+    canRequestChange: canRequestChange(b.status),
+    chargeIfCancelPaise: chargeForCustomerChange("CANCEL", b.status, settings),
+    chargeIfReschedulePaise: chargeForCustomerChange("RESCHEDULE", b.status, settings),
+  };
+}
+
+/** Constant-time comparison of two mobile numbers (E.164). */
+function sameMobile(a: string, b: string): boolean {
+  const ha = createHash("sha256").update(a).digest();
+  const hb = createHash("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+
+/** Used when the reference is malformed, so the lookup still does the same work. */
+const NO_SUCH_REFERENCE = "0000000000";
+
+/**
+ * Guest tracking: the booking id when the reference AND the mobile number used
+ * for the request both match, else null. Wrong code, wrong mobile and unknown
+ * request all give the same null after the same work, so a guess learns
+ * nothing.
+ */
+export async function findBookingIdByReferenceAndMobile(
   reference: unknown,
-  token: unknown,
-): Promise<GuestBookingDTO | null> {
-  if (typeof reference !== "string" || typeof token !== "string" || token.length > 200) return null;
-  const code = parseReferenceCode(reference);
-  if (!code) return null;
-  const b = await db.booking.findUnique({
-    where: { referenceCode: code },
+  mobile: unknown,
+): Promise<string | null> {
+  const code = typeof reference === "string" ? parseReferenceCode(reference.slice(0, 40)) : null;
+  const e164 = indianMobile.safeParse(typeof mobile === "string" ? mobile : "");
+  const row = await db.booking.findUnique({
+    where: { referenceCode: code ?? NO_SUCH_REFERENCE },
+    select: { id: true, contactMobileE164: true },
+  });
+  const presented = e164.success ? e164.data : "+910000000000";
+  const matches = sameMobile(row?.contactMobileE164 ?? "+910000000001", presented);
+  return row && code && e164.success && matches ? row.id : null;
+}
+
+/**
+ * Internal: the tracking view for a booking id taken from a verified tracking
+ * grant (src/lib/security/trackingGrant.ts). Callers must have checked the
+ * grant; see src/server/services/bookingService.ts.
+ */
+export async function getTrackingForGrantHolder(
+  bookingId: string,
+): Promise<TrackingBookingDTO | null> {
+  const id = z.uuid().safeParse(bookingId);
+  if (!id.success) return null;
+  const b = await db.booking.findUnique({ where: { id: id.data }, include: trackingInclude });
+  if (!b) return null;
+  return toTrackingDTO(b, await loadSettings());
+}
+
+/** Whether the customer's email address is verified (needed before showing their bookings). */
+async function customerEmailVerified(actor: UserActor): Promise<boolean> {
+  const user = await db.user.findUnique({
+    where: { id: actor.userId },
+    select: { emailVerifiedAt: true },
+  });
+  return Boolean(user?.emailVerifiedAt);
+}
+
+export type CustomerTrackingList =
+  { emailVerified: false } | { emailVerified: true; bookings: TrackingBookingDTO[] };
+
+/** CUSTOMER only: their own bookings, newest first, once their email is verified. */
+export async function listTrackingForCustomer(actor: Actor): Promise<CustomerTrackingList> {
+  requireRole(actor, ["CUSTOMER"]);
+  if (!(await customerEmailVerified(actor))) return { emailVerified: false };
+  const rows = await db.booking.findMany({
+    where: { userId: actor.userId },
+    include: trackingInclude,
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+  const settings = await loadSettings();
+  return {
+    emailVerified: true,
+    bookings: rows
+      .filter((b) => can(actor, "booking.read.own", bookingResource(b)))
+      .map((b) => toTrackingDTO(b, settings)),
+  };
+}
+
+/** CUSTOMER only: one of their own bookings, or null (also for an unverified email). */
+export async function getTrackingForCustomer(
+  actor: Actor,
+  bookingId: unknown,
+): Promise<TrackingBookingDTO | null> {
+  requireRole(actor, ["CUSTOMER"]);
+  const id = z.uuid().safeParse(bookingId);
+  if (!id.success) return null;
+  if (!(await customerEmailVerified(actor))) return null;
+  const b = await db.booking.findFirst({
+    where: { id: id.data, userId: actor.userId },
+    include: trackingInclude,
+  });
+  if (!b || !can(actor, "booking.read.own", bookingResource(b))) return null;
+  return toTrackingDTO(b, await loadSettings());
+}
+
+// ------------------------------------------------------------------ change requests
+
+export class ChangeNotAllowedError extends Error {
+  readonly code = "CHANGE_NOT_ALLOWED";
+  constructor(message: string) {
+    super(message);
+    this.name = "ChangeNotAllowedError";
+  }
+}
+
+/**
+ * Internal: called only by the booking service after it has checked who is
+ * asking (a tracking grant for this booking, or the customer who owns it).
+ * Records a ChangeRequest only. It never changes the booking's status: a
+ * representative applies it (Part 7), and any charge is decided by the
+ * status saved here.
+ */
+export async function insertCustomerChangeRequest(
+  actor: Actor,
+  bookingId: string,
+  input: ChangeRequestInput,
+  now: Date,
+): Promise<{ chargePaise: number }> {
+  const settings = await loadSettings();
+  return db.$transaction(async (tx) => {
+    // Lock the booking row so the status we record is the status at this moment.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id::text AS id FROM "Booking" WHERE id = ${bookingId}::uuid FOR UPDATE`;
+    if (locked.length !== 1) throw new NotFoundError();
+    const b = await tx.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      select: { status: true },
+    });
+    if (!canRequestChange(b.status)) {
+      throw new ChangeNotAllowedError(
+        "This request can no longer be changed online. Please contact us if you need help.",
+      );
+    }
+    const open = await tx.changeRequest.count({
+      where: { bookingId, type: input.type, status: "OPEN" },
+    });
+    if (open > 0) {
+      throw new ChangeNotAllowedError(
+        input.type === "CANCEL"
+          ? "You have already asked to cancel. Our team will contact you."
+          : "You have already asked to change the time. Our team will contact you.",
+      );
+    }
+    const chargePaise = chargeForCustomerChange(input.type, b.status, settings);
+    const cr = await tx.changeRequest.create({
+      data: {
+        bookingId,
+        type: input.type,
+        initiatedBy: "CUSTOMER",
+        requestedNewDate: input.type === "RESCHEDULE" ? dateOnlyToDb(input.newDate) : null,
+        requestedNewTimeSlot: input.type === "RESCHEDULE" ? input.newTimeSlot : null,
+        statusAtRequest: b.status,
+        createdAt: now,
+      },
+      select: { id: true },
+    });
+    await tx.bookingEvent.create({
+      data: {
+        bookingId,
+        type: "CHANGE_REQUESTED",
+        actorUserId: actor.kind === "user" ? actor.userId : null,
+        actorRole: actor.kind === "user" ? actor.role : "GUEST",
+        createdAt: now,
+        metadata: { changeRequestId: cr.id, type: input.type, chargeMayApply: chargePaise > 0 },
+      },
+    });
+    return { chargePaise };
+  });
+}
+
+/** CUSTOMER only: whether this booking is theirs (for change requests from /account). */
+export async function customerOwnsBooking(actor: Actor, bookingId: unknown): Promise<boolean> {
+  requireRole(actor, ["CUSTOMER"]);
+  const id = z.uuid().safeParse(bookingId);
+  if (!id.success) return false;
+  if (!(await customerEmailVerified(actor))) return false;
+  const b = await db.booking.findFirst({
+    where: { id: id.data, userId: actor.userId },
     include: bookingInclude,
   });
-  if (!b?.guestAccessTokenHash || !tokenMatchesHash(token, b.guestAccessTokenHash)) return null;
-  return toGuestDTO(b);
+  return b !== null && can(actor, "booking.read.own", bookingResource(b));
 }
 
 // ------------------------------------------------------------------ customers
@@ -460,7 +675,7 @@ export async function getBookingForCustomer(
 }
 
 /** CUSTOMER only. Summaries of their own bookings (no address or health text). */
-export async function listBookingsForCustomer(actor: Actor): Promise<GuestBookingDTO[]> {
+export async function listBookingsForCustomer(actor: Actor): Promise<BookingSummaryDTO[]> {
   requireRole(actor, ["CUSTOMER"]);
   const rows = await db.booking.findMany({
     where: { userId: actor.userId },
@@ -468,7 +683,7 @@ export async function listBookingsForCustomer(actor: Actor): Promise<GuestBookin
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return rows.filter((b) => can(actor, "booking.read.own", bookingResource(b))).map(toGuestDTO);
+  return rows.filter((b) => can(actor, "booking.read.own", bookingResource(b))).map(toSummaryDTO);
 }
 
 // ------------------------------------------------------------------ practitioners

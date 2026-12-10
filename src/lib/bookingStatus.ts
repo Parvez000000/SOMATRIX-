@@ -23,3 +23,16 @@ export const STATUS_PATH: readonly BookingStatusName[] = [
   "VISIT_IN_PROGRESS",
   "COMPLETED",
 ];
+
+/** Preferred time slots as customers see them (Asia/Kolkata). */
+export const TIME_SLOT_LABELS = {
+  MORNING: "Morning, 8 am to 12 noon",
+  AFTERNOON: "Afternoon, 12 noon to 4 pm",
+  EVENING: "Evening, 4 pm to 8 pm",
+} as const;
+
+export const AGE_BAND_LABELS = {
+  UNDER_18: "Under 18",
+  AGE_18_59: "18 to 59",
+  AGE_60_PLUS: "60 or above",
+} as const;

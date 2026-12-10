@@ -4,6 +4,8 @@ import { PUBLIC_PATHS } from "../../src/lib/publicPaths";
 export const ALL_PUBLIC_PAGES = [
   ...PUBLIC_PATHS,
   "/book",
+  "/book/received",
+  "/track",
   "/design-system",
   "/this-page-does-not-exist",
 ] as const;

@@ -79,3 +79,27 @@ export const TIME_SLOT_MINUTES = {
 export function addDays(date: string, n: number): string {
   return dbDateToString(new Date(dateOnlyToDb(date).getTime() + n * 86_400_000));
 }
+
+const LONG_DATE = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** A YYYY-MM-DD calendar date as "Monday, 14 December 2026". */
+export function formatDateLong(date: string): string {
+  return LONG_DATE.format(dateOnlyToDb(date));
+}
+
+const IST_TIME = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** A UTC instant as a time of day in India, e.g. "4:30 pm". */
+export function formatIstTime(instant: Date): string {
+  return IST_TIME.format(instant);
+}

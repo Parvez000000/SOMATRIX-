@@ -1,53 +1,83 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
-import { supportContact } from "@/components/site/nav";
+import { Loading } from "@/components/PageShell";
+import { BookingForm } from "@/components/site/BookingForm";
+import { ChargeRules } from "@/components/site/ChargeRules";
 import { PageIntro } from "@/components/site/PageIntro";
-import { ButtonLink } from "@/components/ui/Button";
-import { Notice } from "@/components/ui/Notice";
 import { Section } from "@/components/ui/Section";
+import { preferredDateRange } from "@/server/bookings/requestSchema";
+import { getActor } from "@/server/auth/session";
+import { GUEST } from "@/server/authz/actor";
+import { listPublicConcerns } from "@/server/repositories/concerns";
+import { getPublicServices } from "@/server/repositories/services";
 
 export const metadata: Metadata = {
   title: "Book a Home Visit",
-  description: "Ask SOMATRIX for a home visit in Delhi and Delhi NCR.",
+  description:
+    "Ask SOMATRIX for a physiotherapy home visit in Delhi and Delhi NCR. Three short steps; our team then calls you.",
   robots: { index: false },
 };
 
-/** Interim page. The request form is built in Part 6. */
 export default function BookPage() {
-  const { phone } = supportContact();
   return (
     <>
-      <PageIntro title="Book a Home Visit" lead={<p>The online request form is not open yet.</p>} />
-      <Section>
-        <div className="max-w-prose space-y-6">
+      <PageIntro
+        title="Book a Home Visit"
+        lead={
           <p>
-            Until it opens, please{" "}
-            <Link href="/contact" className="font-semibold text-sage-700 underline">
-              send us a message
-            </Link>{" "}
-            {phone ? "or call us " : ""}and tell us what you need and your pin code. Our team will
-            contact you.
+            Three short steps. You do not need an account. When you send the request, a SOMATRIX
+            representative calls you to talk it through, tells you the fee and finds a verified
+            practitioner. Nothing is booked until you agree.
           </p>
-          <div className="flex flex-wrap gap-4">
-            <ButtonLink href="/contact">Contact us</ButtonLink>
-            {phone ? (
-              <ButtonLink href={phone.href} variant="secondary" icon="phone">
-                Call {phone.display}
-              </ButtonLink>
-            ) : null}
+        }
+      />
+      <Section>
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
+          <div className="min-w-0 max-w-3xl">
+            <Suspense fallback={<Loading />}>
+              <LoadedForm />
+            </Suspense>
           </div>
-          <Notice tone="important" title="Not an emergency service">
+          <aside className="space-y-4 text-muted lg:pt-2">
+            <h2 className="text-xl text-ink">Already sent a request?</h2>
             <p>
-              For urgent help, call{" "}
-              <a href="tel:112" className="font-bold text-sage-700 underline">
-                112
-              </a>
-              .
+              Use your reference and mobile number on the{" "}
+              <Link href="/track" className="font-semibold text-sage-700 underline">
+                Track a request
+              </Link>{" "}
+              page.
             </p>
-          </Notice>
+          </aside>
         </div>
       </Section>
     </>
+  );
+}
+
+async function LoadedForm() {
+  await connection();
+  const now = new Date();
+  const [services, concerns, actor] = await Promise.all([
+    getPublicServices(now),
+    listPublicConcerns(GUEST),
+    getActor(),
+  ]);
+  const { min, max } = preferredDateRange(now);
+  return (
+    <ChargeRules>
+      {(c) => (
+        <BookingForm
+          services={services.map((s) => ({ id: s.id, name: s.name, description: s.description }))}
+          concerns={concerns.map((c) => ({ id: c.id, label: c.label }))}
+          dateMin={min}
+          dateMax={max}
+          charges={{ cancel: c.cancel, reschedule: c.reschedule, fromStatus: c.fromStatus }}
+          signedIn={actor.kind === "user" && actor.role === "CUSTOMER"}
+        />
+      )}
+    </ChargeRules>
   );
 }
