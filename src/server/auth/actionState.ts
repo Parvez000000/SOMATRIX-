@@ -1,0 +1,39 @@
+/**
+ * Turning errors into safe form state for server actions. Users see plain
+ * messages and a request id; details never leave the server, and the server
+ * log line carries only the error name and request id (no personal data).
+ */
+import "server-only";
+
+import { unstable_rethrow } from "next/navigation";
+
+import { NotFoundError, ValidationError } from "@/server/errors";
+import { FreshTotpError } from "@/server/repositories/mfa";
+import { LastAdminError } from "@/server/repositories/staff";
+import type { RequestContext } from "@/server/requestContext";
+import { RateLimitedError } from "@/server/security/rateLimit";
+
+import type { FormState } from "./formState";
+
+export function errorToFormState(err: unknown, ctx: RequestContext): FormState {
+  unstable_rethrow(err);
+  if (err instanceof ValidationError) {
+    return { status: "error", message: err.message, fieldErrors: err.fieldErrors };
+  }
+  if (err instanceof FreshTotpError) {
+    return { status: "error", message: err.message, fieldErrors: { totpCode: [err.message] } };
+  }
+  if (err instanceof RateLimitedError || err instanceof LastAdminError) {
+    return { status: "error", message: err.message };
+  }
+  if (err instanceof NotFoundError) return { status: "error", message: "Not found." };
+  const name = err instanceof Error ? err.name : "unknown";
+  if (name !== "ForbiddenError") console.error(`[action] ${name} request=${ctx.requestId ?? "-"}`);
+  return {
+    status: "error",
+    message: "Something went wrong. Please try again.",
+    requestId: ctx.requestId ?? undefined,
+  };
+}
+
+export { echoFields, formToObject } from "./formData";

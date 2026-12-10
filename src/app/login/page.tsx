@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { loginAction } from "@/app/_actions/auth";
+import { Field, Form, Hidden } from "@/components/forms/Form";
+import { Loading, PageShell } from "@/components/PageShell";
+
+export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
+
+export default function LoginPage({ searchParams }: PageProps<"/login">) {
+  return (
+    <PageShell title="Sign in">
+      <p className="mt-4 max-w-prose">
+        You do not need an account to book a home visit. An account lets you see your requests in
+        one place.
+      </p>
+      <Suspense fallback={<Loading />}>
+        <LoginForm searchParams={searchParams} />
+      </Suspense>
+      <ul className="mt-8 flex flex-col gap-3">
+        <li>
+          <Link className="text-[#3E5849] underline" href="/forgot-password">
+            Forgot your password?
+          </Link>
+        </li>
+        <li>
+          <Link className="text-[#3E5849] underline" href="/signup">
+            Create a customer account
+          </Link>
+        </li>
+      </ul>
+    </PageShell>
+  );
+}
+
+async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  const sp = await searchParams;
+  const next = typeof sp.next === "string" ? sp.next.slice(0, 200) : "";
+  const signedOut = sp.signedOut;
+  return (
+    <>
+      {signedOut ? (
+        <p role="status" className="mt-6 rounded-lg bg-[#E3F1E3] px-4 py-3 text-[#2F6B3F]">
+          {signedOut === "all"
+            ? "You have been signed out on all devices."
+            : "You have been signed out."}
+        </p>
+      ) : null}
+      <Form action={loginAction} submitLabel="Sign in">
+        <Field
+          name="email"
+          label="Email address"
+          type="email"
+          autoComplete="username"
+          inputMode="email"
+        />
+        <Field name="password" label="Password" type="password" autoComplete="current-password" />
+        <Hidden name="next" value={next} />
+      </Form>
+    </>
+  );
+}

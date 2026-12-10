@@ -1,11 +1,24 @@
 /**
  * Who is making a request. Every repository function takes an Actor and
  * scopes its queries by it. The Actor is built server-side from the session
- * (Part 3), never from client input.
+ * (src/server/auth/session.ts), never from client input.
  */
 import type { ActorRole, Role } from "@/generated/prisma/enums";
 
-export type Actor = { kind: "guest" } | { kind: "user"; userId: string; role: Role };
+export type Actor =
+  | { kind: "guest" }
+  | {
+      kind: "user";
+      userId: string;
+      role: Role;
+      /**
+       * True when this session passed two-factor authentication. Staff roles
+       * that require 2FA are denied every action by `can()` without it.
+       */
+      mfa: boolean;
+    };
+
+export type UserActor = Extract<Actor, { kind: "user" }>;
 
 export const GUEST: Actor = Object.freeze({ kind: "guest" });
 

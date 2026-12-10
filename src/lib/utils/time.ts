@@ -27,3 +27,17 @@ export function dbDateToString(date: Date): string {
 export function daysBetween(a: string, b: string): number {
   return Math.round((dateOnlyToDb(b).getTime() - dateOnlyToDb(a).getTime()) / 86_400_000);
 }
+
+const IST_DATETIME = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** A UTC instant shown in India time, e.g. "10 Dec 2026, 4:52 pm". */
+export function formatIst(instant: Date): string {
+  return IST_DATETIME.format(instant);
+}

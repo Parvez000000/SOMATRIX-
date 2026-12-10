@@ -15,7 +15,8 @@ import { Writable } from "node:stream";
 
 import { z } from "zod";
 
-import { hashPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/security/password";
+import { hashPassword, PASSWORD_MIN_LENGTH } from "@/lib/security/password";
+import { checkPassword, PASSWORD_PROBLEM_MESSAGES } from "@/lib/security/passwordPolicy";
 
 // Next.js sets NODE_ENV for the app; a plain terminal script may not have it.
 // (Set NODE_ENV=production yourself when APP_ENV is production.)
@@ -75,11 +76,8 @@ async function createFirstAdmin(pepper: string, db: Db) {
   }
 
   const password = await ask(`Password (${PASSWORD_MIN_LENGTH}+ characters, hidden): `, true);
-  if (password.length < PASSWORD_MIN_LENGTH || password.length > PASSWORD_MAX_LENGTH) {
-    throw new Error(
-      `Password must be ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters.`,
-    );
-  }
+  const problem = checkPassword(password, { email: email.data, name: name.data });
+  if (problem) throw new Error(PASSWORD_PROBLEM_MESSAGES[problem]);
   if ((await ask("Repeat password: ", true)) !== password) {
     throw new Error("The passwords did not match.");
   }
@@ -106,7 +104,9 @@ async function createFirstAdmin(pepper: string, db: Db) {
       },
     });
   });
-  console.log("First ADMIN created. Two-factor sign-in is set up at first login (Part 3).");
+  console.log(
+    "First ADMIN created. Sign in at /login: you will be asked to set up two-step verification first.",
+  );
 }
 
 main().catch((error: unknown) => {

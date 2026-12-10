@@ -240,6 +240,8 @@ model User {
   /// Staff two-factor secret, encrypted.
   totpSecretEnc     String?
   totpEnabledAt     DateTime?
+  /// Last accepted TOTP time step, so a code cannot be used twice.
+  totpLastUsedStep  Int?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
@@ -266,15 +268,20 @@ model RecoveryCode {
 }
 
 model Session {
-  id          String    @id @default(uuid()) @db.Uuid
-  userId      String    @db.Uuid
-  tokenHash   String    @unique
-  expiresAt   DateTime
-  lastUsedAt  DateTime  @default(now())
-  revokedAt   DateTime?
-  mfaPassedAt DateTime?
-  createdAt   DateTime  @default(now())
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  tokenHash     String    @unique
+  /// The role the session was issued for. A mismatch with User.role ends the session.
+  role          Role
+  /// Absolute timeout.
+  expiresAt     DateTime
+  /// Idle timeout, pushed forward on use.
+  idleExpiresAt DateTime
+  lastUsedAt    DateTime  @default(now())
+  revokedAt     DateTime?
+  mfaPassedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])

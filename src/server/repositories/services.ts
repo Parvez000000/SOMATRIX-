@@ -7,7 +7,8 @@ import "server-only";
 import { z } from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { type Actor, requireRole } from "@/server/authz/actor";
+import type { Actor } from "@/server/authz/actor";
+import { authorize, SYSTEM } from "@/server/authz/can";
 import { db } from "@/server/db";
 import type { AdminServiceDTO, PublicServiceDTO } from "@/server/dto/catalog";
 import { NotFoundError, parseInput } from "@/server/errors";
@@ -70,7 +71,7 @@ export async function listPublicServices(_actor: Actor): Promise<PublicServiceDT
 
 /** ADMIN only. */
 export async function listServicesForAdmin(actor: Actor): Promise<AdminServiceDTO[]> {
-  requireRole(actor, ["ADMIN"]);
+  authorize(actor, "service.manage", SYSTEM);
   const [rows, publicIds] = await Promise.all([
     db.service.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     db.service.findMany({ where: publicServiceWhere, select: { id: true } }),
@@ -134,7 +135,7 @@ const updateServiceSchema = z
 
 /** ADMIN only. New services start inactive. */
 export async function createService(actor: Actor, input: unknown): Promise<AdminServiceDTO> {
-  requireRole(actor, ["ADMIN"]);
+  authorize(actor, "service.manage", SYSTEM);
   const data = parseInput(createServiceSchema, input);
   assertServiceAllowed(data);
   const created = await db.$transaction(async (tx) => {
@@ -155,7 +156,7 @@ export async function updateService(
   serviceId: string,
   input: unknown,
 ): Promise<AdminServiceDTO> {
-  requireRole(actor, ["ADMIN"]);
+  authorize(actor, "service.manage", SYSTEM);
   const id = parseInput(z.uuid(), serviceId);
   const patch = parseInput(updateServiceSchema, input);
   await db.$transaction(async (tx) => {
@@ -195,7 +196,7 @@ export async function setServiceActive(
   serviceId: string,
   isActive: boolean,
 ): Promise<AdminServiceDTO> {
-  requireRole(actor, ["ADMIN"]);
+  authorize(actor, "service.manage", SYSTEM);
   const id = parseInput(z.uuid(), serviceId);
   const active = parseInput(z.boolean(), isActive);
   await db.$transaction(async (tx) => {
