@@ -31,7 +31,8 @@ import {
   OPERATIONS_ROLES,
   requireRole,
 } from "@/server/authz/actor";
-import { practitionerAccess } from "@/server/authz/visibility";
+import { authorize, type BookingResource, can } from "@/server/authz/can";
+import { type PractitionerAccess, practitionerAccess } from "@/server/authz/visibility";
 import { db, type Tx } from "@/server/db";
 import type {
   BookingCreatedDTO,
@@ -306,6 +307,7 @@ const bookingInclude = {
   concern: { select: { label: true } },
   assignedPractitioner: {
     select: {
+      userId: true,
       displayName: true,
       displayConsentAt: true,
       status: true,
@@ -319,6 +321,16 @@ const bookingInclude = {
 } satisfies Prisma.BookingInclude;
 
 type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
+
+/** The facts the authorization policy needs about a booking. */
+function bookingResource(b: BookingRow, access?: PractitionerAccess): BookingResource {
+  return {
+    type: "booking",
+    customerUserId: b.userId,
+    assignedPractitionerUserId: b.assignedPractitioner?.userId ?? null,
+    practitionerAccess: access,
+  };
+}
 
 const PRACTITIONER_SHOWN_FROM: readonly string[] = [
   "PRACTITIONER_ASSIGNED",
@@ -444,7 +456,8 @@ export async function getBookingForCustomer(
     where: { id: id.data, userId: actor.userId },
     include: bookingInclude,
   });
-  return b ? toCustomerDTO(b) : null;
+  if (!b || !can(actor, "booking.read.own", bookingResource(b))) return null;
+  return toCustomerDTO(b);
 }
 
 /** CUSTOMER only. Summaries of their own bookings (no address or health text). */
@@ -456,7 +469,7 @@ export async function listBookingsForCustomer(actor: Actor): Promise<GuestBookin
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return rows.map(toGuestDTO);
+  return rows.filter((b) => can(actor, "booking.read.own", bookingResource(b))).map(toGuestDTO);
 }
 
 // ------------------------------------------------------------------ practitioners
@@ -478,7 +491,9 @@ async function toPractitionerDTO(
   now: Date,
 ): Promise<PractitionerBookingSummaryDTO | null> {
   const access = practitionerAccess(b, settings, now);
-  if (access === "NONE") return null;
+  if (access === "NONE" || !can(actor, "booking.read.assigned", bookingResource(b, access))) {
+    return null;
+  }
   const summary: PractitionerBookingSummaryDTO = {
     id: b.id,
     reference: formatReferenceCode(b.referenceCode),
@@ -489,7 +504,7 @@ async function toPractitionerDTO(
     arrivalWindowEnd: b.arrivalWindowEnd,
     visitDetails: null,
   };
-  if (access !== "FULL") return summary;
+  if (!can(actor, "customerContact.read", bookingResource(b, access))) return summary;
 
   await writeAudit(db, actor, {
     action: "booking.view_contact",
@@ -579,6 +594,8 @@ export async function getBookingForStaff(
   if (!id.success) return null;
   const b = await db.booking.findUnique({ where: { id: id.data }, include: bookingInclude });
   if (!b) return null;
+  authorize(actor, "booking.read.staff", bookingResource(b));
+  authorize(actor, "customerContact.read", bookingResource(b));
   await writeAudit(db, actor, {
     action: "booking.view_contact",
     targetType: "Booking",

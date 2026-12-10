@@ -11,6 +11,7 @@ real, consented content before launch. Do not invent data (see CLAUDE.md).
 | `src/server/policies.ts` `PRIVACY_NOTICE_VERSION`, `CHARGE_RULES_VERSION`                                | Final versions once the legal text exists                              | NEEDS LEGAL REVIEW          | Open     |
 | Settings `cancellationChargePaise`, `rescheduleChargePaise`, `chargeFromStatus`                          | Founders confirm the charge rules                                      | NEEDS CONFIRMATION          | Open     |
 | Settings `travelBufferMinutes` (30), `defaultVisitMinutes` (60)                                          | Founders tune the starting values                                      | NEEDS CONFIRMATION          | Open     |
+| `/signup` link to `/privacy` (page not built yet)                                                        | Privacy notice text                                                    | NEEDS LEGAL REVIEW          | Open     |
 | `prisma/seed.ts` "Sample Practitioner 1/2"                                                               | Development only (APP_ENV=development). Never in staging or production | Named "Sample Practitioner" | Dev only |
 
 ## Photo slots

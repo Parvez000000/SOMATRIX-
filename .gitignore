@@ -43,3 +43,6 @@ yarn-error.log*
 
 # --- Generated Prisma client (npm install runs prisma generate) ---
 /src/generated/
+
+# --- Development email outbox (contains links with tokens) ---
+/.dev-outbox/

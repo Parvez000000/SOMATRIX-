@@ -4,7 +4,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 
 - [x] Part 1: Scaffold and secrets baseline
 - [x] Part 2: Database
-- [ ] Part 3: Auth and access control
+- [x] Part 3: Auth and access control
 - [ ] Part 4: Design system and public site
 - [ ] Part 5: Services, coverage areas, practitioner records
 - [ ] Part 6: Booking request and tracking
@@ -45,6 +45,22 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 2: Data erasure will anonymise bookings (BookingEvent is append-only and keeps the booking row).
 - Part 2: Prisma 7.10.1 (`prisma-client` generator, output `src/generated/prisma`, gitignored, built on
   `npm install`), with the `@prisma/adapter-pg` driver. Password hashing uses @node-rs/argon2 2.2.2.
+- Part 3: plan approved by Gursimar on 2026-12-10. Session timeouts (idle / absolute): customer 7 d / 30 d,
+  practitioner 2 h / 12 h, representative 30 min / 12 h, admin 15 min / 8 h. Lockout: 5 failures lock for 1 minute,
+  doubling per further failure up to 1 hour; wrong 2FA codes count too. See docs/AUTH.md.
+- Part 3: Next.js 16 renamed `middleware.ts` to `proxy.ts`; the coarse gate is `src/proxy.ts`. `/admin` and `/ops`
+  answer 404 to guests too (not a redirect to sign-in), so their existence is not revealed. Staff sign in at `/login`.
+- Part 3: the existing `PASSWORD_MIN_LENGTH` dropped from 12 to 10 to match the Part 3 spec.
+- Part 3: unverified customers can sign in; features that show bookings will require a verified email (Part 6).
+- Part 3: signup with an email that already has an account shows the same "check your email" screen and emails the
+  owner a short notice instead.
+- Part 3: an ADMIN cannot change their own role or deactivate themselves (another ADMIN must). Customers cannot be
+  turned into staff by a role change; staff are always invited. Reactivating a deactivated account is allowed (with a
+  fresh TOTP code); an INVITED account that is deactivated has its invitation links revoked.
+- Part 3: invitation acceptance verifies the email (the link proves it). A practitioner's PractitionerProfile is
+  created in Part 5, not at invitation.
+- Part 3: new dependencies otplib 13.6.0 and qrcode 1.5.4 (QR rendered server-side as SVG). The common-password list
+  is SecLists 10k-most-common (MIT), vendored in `src/lib/security/commonPasswords.data.ts`.
 
 ## TODOs
 
@@ -56,4 +72,11 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 2: add a CI check for schema drift (`prisma migrate diff` against a shadow database).
 - Part 6: booking status transition table and guards. Part 2 only creates REQUEST_RECEIVED.
 - Part 10: set `possibleUrgent` from the booking text (Part 2 leaves it false).
+- Part 11: replace the `rateLimit(tier, key)` stub in `src/server/security/rateLimit.ts` with the Redis
+  implementation (it is already called on login, signup, reset, verification resend, invitation acceptance and 2FA).
+- Part 4/9: the signup form links to `/privacy`, which does not exist yet (privacy notice text, NEEDS LEGAL REVIEW).
+- Part 5/9: call `assertFreshTotp` in practitioner verification and charge waiver actions when they are built
+  (`can()` already limits both to ADMIN).
+- Part 6: require `emailVerifiedAt` before showing a customer their bookings.
+- Part 12: add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".

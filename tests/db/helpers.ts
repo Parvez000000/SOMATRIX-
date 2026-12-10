@@ -42,7 +42,7 @@ export async function makeUser(role: Role, status: "ACTIVE" | "SUSPENDED" = "ACT
   const user = await owner.user.create({
     data: { email: `user${counter}@example.test`, name: `Test ${role} ${counter}`, role, status },
   });
-  const actor: Actor = { kind: "user", userId: user.id, role };
+  const actor: Actor = { kind: "user", userId: user.id, role, mfa: true };
   return { user, actor };
 }
 

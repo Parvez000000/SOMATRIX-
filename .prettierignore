@@ -7,3 +7,4 @@ AGENTS.md
 CLAUDE.md
 src/generated
 prisma/migrations
+src/lib/security/commonPasswords.data.ts

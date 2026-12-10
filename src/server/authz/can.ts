@@ -1,0 +1,190 @@
+/**
+ * The central authorization policy (CLAUDE.md security rules 1 and 4). Every
+ * service and repository asks `can(actor, action, resource)` before acting.
+ * Deny by default: an action that is not listed here, or an actor or resource
+ * that does not match a rule, is denied.
+ *
+ * `can` is pure. Callers load the facts the rule needs (who the booking
+ * belongs to, who is assigned, the practitioner's visibility) and pass them in
+ * the resource, so the rules can be tested as a table (src/server/authz/can.test.ts).
+ */
+import type { Role } from "@/generated/prisma/enums";
+import { MFA_REQUIRED_ROLES } from "@/server/auth/policy";
+import { NotFoundError } from "@/server/errors";
+
+import { type Actor, ForbiddenError, type UserActor } from "./actor";
+import type { PractitionerAccess } from "./visibility";
+
+/** A booking, described by the facts the policy needs. */
+export interface BookingResource {
+  type: "booking";
+  /** The customer account the booking belongs to (null for guest bookings). */
+  customerUserId: string | null;
+  /** The User id of the assigned practitioner, if any. */
+  assignedPractitionerUserId: string | null;
+  /** For practitioners: what the visibility window allows now. Default NONE. */
+  practitionerAccess?: PractitionerAccess;
+  /** VISIT_NOTES_ENABLED. Default false. */
+  visitNotesEnabled?: boolean;
+}
+
+/** Another (or the same) user account. */
+export interface UserResource {
+  type: "user";
+  userId: string;
+}
+
+/** A practitioner, by their User id. */
+export interface PractitionerResource {
+  type: "practitioner";
+  userId: string;
+}
+
+/** Site-wide things with no owner (services, coverage, settings, audit log, invitations). */
+export interface SystemResource {
+  type: "system";
+}
+
+export const SYSTEM: SystemResource = Object.freeze({ type: "system" });
+
+/** Every action and the kind of resource it applies to. */
+export interface ActionResources {
+  "booking.read.own": BookingResource;
+  "booking.read.assigned": BookingResource;
+  "booking.read.staff": BookingResource;
+  "booking.statusChange": BookingResource;
+  "booking.assign": BookingResource;
+  "booking.setFee": BookingResource;
+  "booking.recordConsent": BookingResource;
+  "change.apply": BookingResource;
+  "charge.waive": BookingResource;
+  "customerContact.read": BookingResource;
+  "visit.start": BookingResource;
+  "visit.complete": BookingResource;
+  "visit.recordPayment": BookingResource;
+  "visitNote.write": BookingResource;
+  "practitioner.verify": PractitionerResource;
+  "practitioner.readCredentialDocs": PractitionerResource;
+  "service.manage": SystemResource;
+  "coverage.manage": SystemResource;
+  "settings.manage": SystemResource;
+  "user.invite": SystemResource;
+  "auditLog.read": SystemResource;
+  "user.changeRole": UserResource;
+  "user.deactivate": UserResource;
+}
+
+export type Action = keyof ActionResources;
+
+export const ACTIONS = [
+  "booking.read.own",
+  "booking.read.assigned",
+  "booking.read.staff",
+  "booking.statusChange",
+  "booking.assign",
+  "booking.setFee",
+  "booking.recordConsent",
+  "change.apply",
+  "charge.waive",
+  "customerContact.read",
+  "visit.start",
+  "visit.complete",
+  "visit.recordPayment",
+  "visitNote.write",
+  "practitioner.verify",
+  "practitioner.readCredentialDocs",
+  "service.manage",
+  "coverage.manage",
+  "settings.manage",
+  "user.invite",
+  "auditLog.read",
+  "user.changeRole",
+  "user.deactivate",
+] as const satisfies readonly Action[];
+
+const OPS: readonly Role[] = ["REPRESENTATIVE", "ADMIN"];
+
+type Rule<A extends Action> = (actor: UserActor, resource: ActionResources[A]) => boolean;
+
+const is =
+  (...roles: Role[]) =>
+  (actor: UserActor) =>
+    roles.includes(actor.role);
+const ops = (actor: UserActor) => OPS.includes(actor.role);
+const adminOnly = is("ADMIN");
+
+const isAssignedPractitioner = (actor: UserActor, b: BookingResource) =>
+  actor.role === "PRACTITIONER" &&
+  b.assignedPractitionerUserId !== null &&
+  b.assignedPractitionerUserId === actor.userId;
+
+const RULES: { [A in Action]: Rule<A> } = {
+  "booking.read.own": (a, b) =>
+    a.role === "CUSTOMER" && b.customerUserId !== null && b.customerUserId === a.userId,
+  "booking.read.assigned": isAssignedPractitioner,
+  "booking.read.staff": ops,
+  "booking.statusChange": ops,
+  "booking.assign": ops,
+  "booking.setFee": ops,
+  "booking.recordConsent": ops,
+  "change.apply": ops,
+  // REPRESENTATIVE cannot waive charges.
+  "charge.waive": adminOnly,
+  "customerContact.read": (a, b) =>
+    ops(a) ||
+    (a.role === "CUSTOMER" && b.customerUserId !== null && b.customerUserId === a.userId) ||
+    (isAssignedPractitioner(a, b) && b.practitionerAccess === "FULL"),
+  "visit.start": isAssignedPractitioner,
+  "visit.complete": isAssignedPractitioner,
+  "visit.recordPayment": isAssignedPractitioner,
+  "visitNote.write": (a, b) => isAssignedPractitioner(a, b) && b.visitNotesEnabled === true,
+  // Nobody verifies their own practitioner record.
+  "practitioner.verify": (a, p) => a.role === "ADMIN" && p.userId !== a.userId,
+  "practitioner.readCredentialDocs": (a, p) =>
+    a.role === "ADMIN" || (a.role === "PRACTITIONER" && p.userId === a.userId),
+  "service.manage": adminOnly,
+  "coverage.manage": adminOnly,
+  "settings.manage": adminOnly,
+  // REPRESENTATIVE cannot invite staff.
+  "user.invite": adminOnly,
+  "auditLog.read": adminOnly,
+  // An ADMIN cannot change their own role or deactivate themselves; another ADMIN must.
+  "user.changeRole": (a, u) => a.role === "ADMIN" && u.userId !== a.userId,
+  "user.deactivate": (a, u) => a.role === "ADMIN" && u.userId !== a.userId,
+};
+
+/** True when the actor may perform the action on the resource. Deny by default. */
+export function can<A extends Action>(
+  actor: Actor,
+  action: A,
+  resource: ActionResources[A],
+): boolean {
+  if (actor.kind !== "user") return false; // guests have no policy actions
+  if (MFA_REQUIRED_ROLES.includes(actor.role) && actor.mfa !== true) return false;
+  const rule = Object.prototype.hasOwnProperty.call(RULES, action)
+    ? (RULES[action] as Rule<A>)
+    : undefined;
+  if (!rule || !resource || typeof resource !== "object") return false;
+  return rule(actor, resource) === true;
+}
+
+/** Throws ForbiddenError unless allowed. Use for actions on things the actor already knows exist. */
+export function authorize<A extends Action>(
+  actor: Actor,
+  action: A,
+  resource: ActionResources[A],
+): asserts actor is UserActor {
+  if (!can(actor, action, resource)) throw new ForbiddenError();
+}
+
+/**
+ * Throws NotFoundError unless allowed. Use when the actor may not even know
+ * the object exists (CLAUDE.md: return 404, not 403).
+ */
+export function authorizeOr404<A extends Action>(
+  actor: Actor,
+  action: A,
+  resource: ActionResources[A],
+): asserts actor is UserActor {
+  if (!can(actor, action, resource)) throw new NotFoundError();
+}
