@@ -4,7 +4,7 @@ import type { Actor } from "@/server/authz/actor";
 import { db } from "@/server/db";
 import type { PublicConcernDTO } from "@/server/dto/catalog";
 
-import { publicServiceWhere } from "./services";
+import { getPublicServices } from "./services";
 
 /** Anyone. A concern is a reason for an assessment, never a promise of treatment. */
 export async function listPublicConcerns(_actor: Actor): Promise<PublicConcernDTO[]> {
@@ -13,11 +13,7 @@ export async function listPublicConcerns(_actor: Actor): Promise<PublicConcernDT
     orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
     include: { defaultService: { select: { slug: true, id: true } } },
   });
-  const publicIds = new Set(
-    (await db.service.findMany({ where: publicServiceWhere, select: { id: true } })).map(
-      (s) => s.id,
-    ),
-  );
+  const publicIds = new Set((await getPublicServices()).map((s) => s.id));
   return rows.map((c) => ({
     id: c.id,
     slug: c.slug,

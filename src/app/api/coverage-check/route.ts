@@ -8,7 +8,6 @@ import { z } from "zod";
 
 import { getRequestContext } from "@/server/auth/context";
 import { isSameOrigin } from "@/server/auth/csrf";
-import { GUEST } from "@/server/authz/actor";
 import { ValidationError } from "@/server/errors";
 import { checkCoverage } from "@/server/repositories/coverage";
 import { RateLimitedError, enforceRateLimit } from "@/server/security/rateLimit";
@@ -39,7 +38,7 @@ export async function POST(request: Request) {
     }
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success) throw new ValidationError(parsed.error);
-    const result = await checkCoverage(GUEST, parsed.data.pinCode);
+    const result = await checkCoverage(parsed.data.pinCode);
     return reply({ covered: result.covered, locality: result.locality }, 200, ctx.requestId);
   } catch (err) {
     if (err instanceof ValidationError) {

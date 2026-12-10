@@ -144,6 +144,11 @@ const alwaysRequired = z.object({
   PASSWORD_PEPPER: secret("PASSWORD_PEPPER"),
   VISIT_NOTES_ENABLED: booleanFlag("VISIT_NOTES_ENABLED"),
   COVERAGE_MODE: z.enum(["block"], { error: 'COVERAGE_MODE must be "block"' }).default("block"),
+  /** Region name used to sign storage requests ("auto" suits Cloudflare R2). */
+  STORAGE_REGION: z
+    .string()
+    .regex(/^[a-z0-9-]{2,32}$/, { error: "STORAGE_REGION must be a region name like ap-south-1" })
+    .default("auto"),
   ALLOW_PLACEHOLDER_CONTENT: booleanFlag("ALLOW_PLACEHOLDER_CONTENT"),
   NEXT_PUBLIC_SITE_NAME: z.string().min(1).default("SOMATRIX"),
 });

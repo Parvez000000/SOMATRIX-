@@ -41,7 +41,9 @@ const SERVICES: Prisma.ServiceCreateInput[] = [
     description:
       "Offered only when a verified practitioner approved for it, within their lawful scope, is available. [NEEDS CLINICAL REVIEW]",
     visibilityRule: "NEEDS_APPROVED_PRACTITIONER",
-    isActive: false,
+    // Active, but listed only while a qualifying practitioner is approved for
+    // it (getPublicServices). Approving one makes it appear.
+    isActive: true,
     defaultDurationMinutes: DEFAULT_SETTINGS.defaultVisitMinutes,
     sortOrder: 20,
   },
@@ -51,7 +53,9 @@ const SERVICES: Prisma.ServiceCreateInput[] = [
     description:
       "Offered only when a verified practitioner approved for it is available, after suitability checks. [NEEDS CLINICAL REVIEW]",
     visibilityRule: "NEEDS_APPROVED_PRACTITIONER",
-    isActive: false,
+    // Active, but listed only while a qualifying practitioner is approved for
+    // it (getPublicServices). Approving one makes it appear.
+    isActive: true,
     defaultDurationMinutes: DEFAULT_SETTINGS.defaultVisitMinutes,
     sortOrder: 30,
   },

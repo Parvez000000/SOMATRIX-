@@ -17,11 +17,19 @@ export interface AuditEntry {
   requestId?: string | null;
 }
 
-export async function writeAudit(tx: Tx, actor: Actor, entry: AuditEntry): Promise<void> {
+/** Scheduled jobs write audit entries as SYSTEM (no user). */
+export const SYSTEM_AUDIT_ACTOR = "SYSTEM" as const;
+
+export async function writeAudit(
+  tx: Pick<Tx, "auditLog">,
+  actor: Actor | typeof SYSTEM_AUDIT_ACTOR,
+  entry: AuditEntry,
+): Promise<void> {
+  const system = actor === SYSTEM_AUDIT_ACTOR;
   await tx.auditLog.create({
     data: {
-      actorUserId: actorUserIdOf(actor),
-      actorRole: actorRoleOf(actor),
+      actorUserId: system ? null : actorUserIdOf(actor),
+      actorRole: system ? "SYSTEM" : actorRoleOf(actor),
       action: entry.action,
       targetType: entry.targetType,
       targetId: entry.targetId ?? null,

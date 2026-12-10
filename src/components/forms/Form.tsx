@@ -99,7 +99,7 @@ export function Field({
 }: {
   name: string;
   label: string;
-  type?: "text" | "email" | "password" | "tel";
+  type?: "text" | "email" | "password" | "tel" | "date" | "time";
   autoComplete?: string;
   inputMode?: "numeric" | "email" | "tel" | "text";
   helper?: string;
@@ -146,7 +146,15 @@ export function Field({
   );
 }
 
-export function Checkbox({ name, label }: { name: string; label: ReactNode }) {
+export function Checkbox({
+  name,
+  label,
+  defaultChecked,
+}: {
+  name: string;
+  label: ReactNode;
+  defaultChecked?: boolean;
+}) {
   const state = useContext(StateContext);
   const id = useId();
   const errors = state.fieldErrors?.[name];
@@ -159,7 +167,7 @@ export function Checkbox({ name, label }: { name: string; label: ReactNode }) {
           name={name}
           type="checkbox"
           value="yes"
-          defaultChecked={state.values?.[name] === "yes"}
+          defaultChecked={state.values ? state.values[name] === "yes" : defaultChecked}
           aria-invalid={errors?.length ? true : undefined}
           aria-describedby={errorId}
           className="mt-1 size-6 accent-[#4D6B58] focus-visible:outline-3 focus-visible:outline-[#3E5849]"
@@ -172,6 +180,107 @@ export function Checkbox({ name, label }: { name: string; label: ReactNode }) {
           {errors.join(" ")}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+const INPUT_CLASS =
+  "rounded-lg border border-[#76806F] bg-[#FFFDF9] px-3 py-2 text-[#2E3732] focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-[#3E5849]";
+
+function FieldErrors({ id, errors }: { id?: string; errors?: string[] }) {
+  if (!errors?.length) return null;
+  return (
+    <p id={id} className="text-[#9B2C2C]">
+      <strong>Error: </strong>
+      {errors.join(" ")}
+    </p>
+  );
+}
+
+/** Plain-text area. The value is shown back as text, never as HTML. */
+export function TextArea({
+  name,
+  label,
+  helper,
+  defaultValue,
+  maxLength,
+  required = true,
+}: {
+  name: string;
+  label: string;
+  helper?: string;
+  defaultValue?: string;
+  maxLength?: number;
+  required?: boolean;
+}) {
+  const state = useContext(StateContext);
+  const id = useId();
+  const errors = state.fieldErrors?.[name];
+  const helperId = helper ? `${id}-help` : undefined;
+  const errorId = errors?.length ? `${id}-error` : undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+        {required ? null : <span className="font-normal text-[#596459]"> (optional)</span>}
+      </label>
+      {helper ? (
+        <p id={helperId} className="text-sm text-[#596459]">
+          {helper}
+        </p>
+      ) : null}
+      <textarea
+        id={id}
+        name={name}
+        rows={5}
+        maxLength={maxLength}
+        defaultValue={state.values?.[name] ?? defaultValue}
+        aria-invalid={errors?.length ? true : undefined}
+        aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
+        className={INPUT_CLASS}
+      />
+      <FieldErrors id={errorId} errors={errors} />
+    </div>
+  );
+}
+
+/** A file picker. The server checks the real file type by its content. */
+export function FileField({
+  name,
+  label,
+  helper,
+  accept,
+}: {
+  name: string;
+  label: string;
+  helper?: string;
+  accept: string;
+}) {
+  const state = useContext(StateContext);
+  const id = useId();
+  const errors = state.fieldErrors?.[name];
+  const helperId = helper ? `${id}-help` : undefined;
+  const errorId = errors?.length ? `${id}-error` : undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      {helper ? (
+        <p id={helperId} className="text-sm text-[#596459]">
+          {helper}
+        </p>
+      ) : null}
+      <input
+        id={id}
+        name={name}
+        type="file"
+        accept={accept}
+        aria-invalid={errors?.length ? true : undefined}
+        aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
+        className={`min-h-11 ${INPUT_CLASS}`}
+      />
+      <FieldErrors id={errorId} errors={errors} />
     </div>
   );
 }

@@ -46,6 +46,7 @@ yarn-error.log*
 
 # --- Development email outbox (contains links with tokens) ---
 /.dev-outbox/
+/.dev-storage/
 
 # Playwright
 /test-results/

@@ -6,7 +6,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 2: Database
 - [x] Part 3: Auth and access control
 - [x] Part 4: Design system and public site
-- [ ] Part 5: Services, coverage areas, practitioner records
+- [x] Part 5: Services, coverage areas, practitioner records
 - [ ] Part 6: Booking request and tracking
 - [ ] Part 7: Operations panel
 - [ ] Part 8: Practitioner portal and visit completion
@@ -38,8 +38,9 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   customers see their own full details.
 - Part 2: the wet cupping guard also strips Unicode dash punctuation and applies NFKC, so "wet–cupping" (the garbled
   variant in the brief) and full-width letters are blocked. Matching is "contains", so "Hijamah therapy" is blocked.
-- Part 2: Chiropractic care and Dry cupping therapy are seeded inactive. An ADMIN activates them, and they are listed
-  publicly only once an eligible approved practitioner exists.
+- Part 2: Chiropractic care and Dry cupping therapy were seeded inactive. Part 5 seeds them ACTIVE instead (new
+  databases only; the seed never overwrites): they are still listed publicly only once a qualifying approved
+  practitioner exists, so approving one makes the service appear.
 - Part 2: possibleDuplicate = same mobile with an open booking created in the last 7 days. Bookings may be requested
   for today up to 60 days ahead.
 - Part 2: Data erasure will anonymise bookings (BookingEvent is append-only and keeps the booking row).
@@ -87,6 +88,25 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   check, the contact form, robots.txt and sitemap.xml. `playwright-core` is pinned to 1.63.0 so axe uses the same
   version.
 
+- Part 5: see docs/PRACTITIONERS.md. A required credential must be verified AND in date for a practitioner to qualify
+  (an unverified required credential blocks, so "renewed and re-verified" is enforced). Identity verification is
+  derived from verified, in-date IDENTITY credentials.
+- Part 5: practitioners edit their bio, photo, display consent and availability. The display name is ADMIN-only
+  because customers see it as verified.
+- Part 5: status flow adds SUSPENDED -> UNDER_REVIEW so a suspended practitioner can be reviewed again. Marking
+  VERIFIED needs a fresh TOTP code, a verified identity and qualification, and in-date required credentials.
+- Part 5: eligibility also requires the practitioner's display consent (the customer must see their name and
+  credentials before confirming). Availability is reported (AVAILABLE / UNAVAILABLE / NOT_SET) but does not block.
+- Part 5: a required credential must be valid on the later of today and the visit date.
+- Part 5: CSV import stores formula-like cells with a leading apostrophe; an import that contains any bad row saves
+  nothing. Importing a deactivated pin code reactivates it. Deactivating a pin code keeps practitioners' service
+  areas so reactivating restores them.
+- Part 5: storage signing is implemented in-house (no AWS SDK). New env `STORAGE_REGION` (default `auto`).
+  Server actions accept bodies up to 6 MB (`experimental.serverActions.bodySizeLimit`) for 5 MB uploads.
+- Part 5: file views are GET routes that write an audit entry (required by security rule 12); they change no data.
+- Part 5: the credential expiry job is `POST /api/cron/credential-expiry`; the scheduler must send POST with the
+  bearer secret.
+
 ## TODOs
 
 - Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
@@ -102,8 +122,15 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 9: privacy notice text exists as a NEEDS LEGAL REVIEW placeholder at `/privacy`; bump `PRIVACY_NOTICE_VERSION` when the reviewed text lands.
 - Part 6: replace the interim `/book` page with the request form; restyle the auth forms in `src/components/forms` with the `src/components/ui` fields.
 - Founders: add real, consented photos for the photo slots (docs/PLACEHOLDERS.md).
-- Part 5/9: call `assertFreshTotp` in practitioner verification and charge waiver actions when they are built
-  (`can()` already limits both to ADMIN).
+- Part 9: call `assertFreshTotp` in the charge waiver action when it is built (practitioner verification does since
+  Part 5).
+- Part 6: the booking form and Part 7: the representative's service dropdown must use `getPublicServices()`.
+- Part 7: assigning a practitioner must call the eligibility rules again inside the assignment transaction
+  (`src/server/practitioners/eligibility.ts`), not trust the list shown.
+- Part 7/8: show practitioner photos to customers only through an authorized, logged route (today only the
+  practitioner and ADMIN can open them).
+- Part 12: schedule `POST /api/cron/credential-expiry` daily; delete replaced photos and documents from storage
+  (old objects are kept, private, when a photo is replaced).
 - Part 6: require `emailVerifiedAt` before showing a customer their bookings.
 - Part 12: add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".

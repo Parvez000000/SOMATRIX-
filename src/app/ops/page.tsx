@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Loading, PageShell } from "@/components/PageShell";
@@ -19,6 +20,11 @@ async function Home() {
       <SignedInBar name={session.name} roleLabel={ROLE_LABELS[session.role]} />
       <PageShell title="Operations">
         <p className="mt-4">The operations panel arrives in Part 7.</p>
+        <p className="mt-4">
+          <Link className="text-[#3E5849] underline" href="/ops/practitioners">
+            Practitioner availability
+          </Link>
+        </p>
       </PageShell>
     </>
   );
