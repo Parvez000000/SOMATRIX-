@@ -20,7 +20,7 @@ import {
   getAvailability,
   removeWeeklyRule,
 } from "@/server/repositories/availability";
-import { createBookingRequest } from "@/server/repositories/bookings";
+import { createBookingRequest } from "@/server/services/bookingService";
 import {
   addCoverageArea,
   checkCoverage,

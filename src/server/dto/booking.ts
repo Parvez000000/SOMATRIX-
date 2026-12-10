@@ -7,6 +7,8 @@ import type {
   BookingFor,
   BookingStatus,
   CancelReason,
+  ChangeRequestType,
+  ChargeType,
   CredentialType,
   TimeSlot,
 } from "@/generated/prisma/enums";
@@ -16,8 +18,6 @@ export interface BookingCreatedDTO {
   /** Formatted SOM-XXXXX-XXXXX */
   reference: string;
   status: BookingStatus;
-  /** Only for guests, returned once. The server keeps only its hash. */
-  guestAccessToken: string | null;
 }
 
 export interface PractitionerPublicDTO {
@@ -26,8 +26,8 @@ export interface PractitionerPublicDTO {
   credentials: { type: CredentialType; title: string; issuer: string }[];
 }
 
-/** What a guest sees with their reference and tracking token: no address or health text. */
-export interface GuestBookingDTO {
+/** A signed-in customer's own booking, summarised (no address or health text). */
+export interface BookingSummaryDTO {
   id: string;
   reference: string;
   status: BookingStatus;
@@ -45,8 +45,48 @@ export interface GuestBookingDTO {
   createdAt: Date;
 }
 
+/**
+ * Tracking (guests at /track, signed-in customers at /account). Only what the
+ * brief allows: status, service, preferred date and time, the practitioner
+ * from PRACTITIONER_ASSIGNED, visit details from CONFIRMED, charges and the
+ * customer's own change requests. It has no field for the address, the
+ * contact details or any health-related text, so none can leak.
+ */
+export interface TrackingBookingDTO {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  /** The service asked for (or set by the team). Null when the customer was not sure. */
+  serviceName: string | null;
+  preferredDate: string;
+  preferredTimeSlot: TimeSlot;
+  timeFlexible: boolean;
+  createdAt: Date;
+  /** Status changes in order, from the booking's events. */
+  timeline: { status: BookingStatus; at: Date }[];
+  /** From PRACTITIONER_ASSIGNED: name and verified credentials marked showToCustomers. */
+  practitioner: PractitionerPublicDTO | null;
+  /** From CONFIRMED. */
+  visit: {
+    arrivalWindowStart: Date | null;
+    arrivalWindowEnd: Date | null;
+    quotedFeePaise: number | null;
+  } | null;
+  pendingCharges: { type: ChargeType; amountPaise: number }[];
+  openChangeRequests: {
+    type: ChangeRequestType;
+    newDate: string | null;
+    newTimeSlot: TimeSlot | null;
+    createdAt: Date;
+  }[];
+  canRequestChange: boolean;
+  /** What may apply if the customer asks now (0 = no charge). */
+  chargeIfCancelPaise: number;
+  chargeIfReschedulePaise: number;
+}
+
 /** What a signed-in customer sees for their own booking. */
-export interface CustomerBookingDTO extends GuestBookingDTO {
+export interface CustomerBookingDTO extends BookingSummaryDTO {
   contactName: string;
   contactMobileE164: string;
   bookingFor: BookingFor;

@@ -5,6 +5,11 @@
  * Charge values and rules are NEEDS CONFIRMATION by the founders.
  * travelBufferMinutes and defaultVisitMinutes are starting values the
  * founders must tune.
+ *
+ * urgentKeywords: words or phrases that set the possibleUrgent flag on a new
+ * request so staff look at it first. The flag only alerts staff; it never
+ * rejects a request. NEEDS CLINICAL REVIEW: the list must be reviewed by a
+ * clinician before launch.
  */
 import { z } from "zod";
 
@@ -18,6 +23,7 @@ export const SETTING_SCHEMAS = {
   visibilityHoursAfter: int(0, 72),
   travelBufferMinutes: int(0, 240),
   defaultVisitMinutes: int(15, 480),
+  urgentKeywords: z.array(z.string().trim().toLowerCase().min(3).max(60)).max(50),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -31,6 +37,15 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   visibilityHoursAfter: 12,
   travelBufferMinutes: 30,
   defaultVisitMinutes: 60,
+  // NEEDS CLINICAL REVIEW
+  urgentKeywords: Object.freeze([
+    "chest pain",
+    "cannot breathe",
+    "can't breathe",
+    "unconscious",
+    "severe bleeding",
+    "head injury",
+  ]) as string[],
 });
 
 export const SETTING_KEYS = Object.keys(SETTING_SCHEMAS) as SettingKey[];

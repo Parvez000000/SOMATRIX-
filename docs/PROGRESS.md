@@ -7,7 +7,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 3: Auth and access control
 - [x] Part 4: Design system and public site
 - [x] Part 5: Services, coverage areas, practitioner records
-- [ ] Part 6: Booking request and tracking
+- [x] Part 6: Booking request and tracking
 - [ ] Part 7: Operations panel
 - [ ] Part 8: Practitioner portal and visit completion
 - [ ] Part 9: Receipts, feedback, follow-up, privacy rights
@@ -107,6 +107,28 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 5: the credential expiry job is `POST /api/cron/credential-expiry`; the scheduler must send POST with the
   bearer secret.
 
+- Part 6: plan approved by Gursimar on 2026-12-10. Design in docs/BOOKINGS.md.
+- Part 6: guest tracking uses the reference AND the mobile number (replacing Part 2's emailed token;
+  `guestAccessTokenHash` is no longer set). A successful lookup, or sending a request, sets a signed
+  30-minute `__Host-somatrix_track` cookie naming that one booking, so no reference or mobile number is ever in a URL.
+- Part 6: the Privacy Notice and the charge rules are shown with a link above "Send request" and no extra tick
+  box; sending records PRIVACY_NOTICE and CHARGE_RULES consent records with their versions. Part 2's required
+  privacy tick was dropped to match the Part 6 spec.
+- Part 6: possibleDuplicate is now same mobile + same service (or, with no service, same concern) within 24 h
+  (Part 2 used 7 days). Open requests per mobile: at most 3 (any status except Completed and Cancelled).
+- Part 6: serviceNotOffered also fires when free text names a service that is not publicly listed right now.
+- Part 6: possibleUrgent keywords live in the new `urgentKeywords` setting (NEEDS CLINICAL REVIEW). Whole-word
+  matching, so "headache" does not match "head injury".
+- Part 6: "Not sure, help me choose" makes the short description (step 3) required.
+- Part 6: tracking (guest and account) never shows the concern label, locality, address, contact details or
+  health text. Signed-in customers see their requests only after verifying their email.
+- Part 6: customers may ask to cancel or reschedule until the visit starts (not once Visit in progress); one open
+  request of each type per booking (partial unique index). RESCHEDULED counts as before confirmation for charges.
+- Part 6: `/book` stays noindex and out of the sitemap, as in Part 4.
+- Part 6: the form returns an empty state on success and the browser then opens `/book/received` (a server
+  redirect would leave the filled-in form in Next's in-memory page cache).
+- Part 6: the account and staff `SignedInBar` is now a `<header>` landmark (axe "region" rule).
+
 ## TODOs
 
 - Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
@@ -115,22 +137,23 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Founders to provide NEXT_PUBLIC_SUPPORT_PHONE and NEXT_PUBLIC_SUPPORT_EMAIL (listed in docs/PLACEHOLDERS.md).
 - Part 2: a job to re-encrypt rows still on a retired key (key rotation step 3 in docs/DATABASE.md).
 - Part 2: add a CI check for schema drift (`prisma migrate diff` against a shadow database).
-- Part 6: booking status transition table and guards. Part 2 only creates REQUEST_RECEIVED.
-- Part 10: set `possibleUrgent` from the booking text (Part 2 leaves it false).
+- Part 7: booking status transition table and guards (moved from Part 6, which only creates REQUEST_RECEIVED).
+- Part 7: show and apply customers' ChangeRequests; create the CustomerCharge from `statusAtRequest`.
+- Part 11: implement `verifyBotCheck` (Turnstile) in `src/lib/providers/botCheck.ts` and render the widget on
+  `/book` (the booking service already calls it and the form already accepts `botCheckToken`).
 - Part 11: replace the `rateLimit(tier, key)` stub in `src/server/security/rateLimit.ts` with the Redis
   implementation (it is already called on login, signup, reset, verification resend, invitation acceptance and 2FA).
 - Part 9: privacy notice text exists as a NEEDS LEGAL REVIEW placeholder at `/privacy`; bump `PRIVACY_NOTICE_VERSION` when the reviewed text lands.
-- Part 6: replace the interim `/book` page with the request form; restyle the auth forms in `src/components/forms` with the `src/components/ui` fields.
+- Restyle the auth forms in `src/components/forms` and the account `PageShell` with the `src/components/ui` design (not done in Part 6).
 - Founders: add real, consented photos for the photo slots (docs/PLACEHOLDERS.md).
 - Part 9: call `assertFreshTotp` in the charge waiver action when it is built (practitioner verification does since
   Part 5).
-- Part 6: the booking form and Part 7: the representative's service dropdown must use `getPublicServices()`.
+- Part 7: the representative's service dropdown must use `getPublicServices()` (the booking form does since Part 6).
 - Part 7: assigning a practitioner must call the eligibility rules again inside the assignment transaction
   (`src/server/practitioners/eligibility.ts`), not trust the list shown.
 - Part 7/8: show practitioner photos to customers only through an authorized, logged route (today only the
   practitioner and ADMIN can open them).
 - Part 12: schedule `POST /api/cron/credential-expiry` daily; delete replaced photos and documents from storage
   (old objects are kept, private, when a photo is replaced).
-- Part 6: require `emailVerifiedAt` before showing a customer their bookings.
 - Part 12: add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".

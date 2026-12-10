@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GUEST } from "@/server/authz/actor";
 import { ForbiddenError, OutOfCoverageError, ValidationError } from "@/server/errors";
 import {
-  createBookingRequest,
+  findBookingIdByReferenceAndMobile,
   getBookingForCustomer,
-  getBookingForGuest,
   getBookingForPractitioner,
   getBookingForStaff,
   listBookingsForCustomer,
   listBookingsForPractitioner,
 } from "@/server/repositories/bookings";
+import { createBookingRequest } from "@/server/services/bookingService";
 
 import {
   bookingInput,
@@ -33,11 +33,10 @@ describe.runIf(dbAvailable)("booking repository scoping", () => {
   });
 
   describe("creation", () => {
-    it("stores sensitive fields encrypted and returns a guest token once", async () => {
+    it("stores sensitive fields encrypted", async () => {
       const res = await createBookingRequest(GUEST, bookingInput());
       expect(res.status).toBe("REQUEST_RECEIVED");
       expect(res.reference).toMatch(/^SOM-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/);
-      expect(res.guestAccessToken).toBeTruthy();
 
       const [raw] = await ownerQuery<Record<string, unknown>>(
         `SELECT * FROM "Booking" WHERE id = $1`,
@@ -47,7 +46,7 @@ describe.runIf(dbAvailable)("booking repository scoping", () => {
       for (const secret of ["House 12", "Knee pain", "ring twice", "Knee surgery", "test park"]) {
         expect(dump).not.toContain(secret);
       }
-      expect(raw!.guestAccessTokenHash).not.toBe(res.guestAccessToken);
+      expect(raw!.guestAccessTokenHash).toBeNull();
       expect(raw!.pinCode).toBe("110001");
       expect(raw!.contactMobileE164).toBe("+919876543210");
 
@@ -119,21 +118,15 @@ describe.runIf(dbAvailable)("booking repository scoping", () => {
   });
 
   describe("guests", () => {
-    it("can read their booking only with the right reference and token", async () => {
+    it("find their booking only with the right reference and mobile", async () => {
       const a = await createBookingRequest(GUEST, bookingInput());
       const b = await createBookingRequest(GUEST, bookingInput({ contactMobile: "9123456780" }));
 
-      const ok = await getBookingForGuest(GUEST, a.reference, a.guestAccessToken);
-      expect(ok?.id).toBe(a.bookingId);
-      // The guest view carries no address or health text.
-      expect(JSON.stringify(ok)).not.toContain("House 12");
-      expect(ok).not.toHaveProperty("addressLine");
-      expect(ok).not.toHaveProperty("concernText");
-
-      expect(await getBookingForGuest(GUEST, a.reference, b.guestAccessToken)).toBeNull();
-      expect(await getBookingForGuest(GUEST, b.reference, a.guestAccessToken)).toBeNull();
-      expect(await getBookingForGuest(GUEST, a.reference, "")).toBeNull();
-      expect(await getBookingForGuest(GUEST, a.reference, undefined)).toBeNull();
+      expect(await findBookingIdByReferenceAndMobile(a.reference, "98765 43210")).toBe(a.bookingId);
+      expect(await findBookingIdByReferenceAndMobile(a.reference, "9123456780")).toBeNull();
+      expect(await findBookingIdByReferenceAndMobile(b.reference, "9876543210")).toBeNull();
+      expect(await findBookingIdByReferenceAndMobile(a.reference, "")).toBeNull();
+      expect(await findBookingIdByReferenceAndMobile(a.reference, undefined)).toBeNull();
     });
 
     it("cannot use customer or staff functions", async () => {

@@ -1,7 +1,8 @@
 /**
  * Rate limiting hook (Part 3). Called on login, signup, password reset,
- * verification resend, invitation acceptance, the public pin code check and
- * the contact form. Part 11 replaces the body
+ * verification resend, invitation acceptance, the public pin code check,
+ * the contact form, the booking form, tracking lookups and change requests.
+ * Part 11 replaces the body
  * with the real Redis (Upstash) implementation; call sites do not change.
  *
  * Keys must not contain personal data in clear: pass an IP hash, or use
@@ -21,7 +22,17 @@ export type RateLimitTier =
   | "invitationAccept"
   | "mfa"
   | "coverageCheck"
-  | "contactMessage";
+  | "contactMessage"
+  /** Booking form: per IP, and per mobile number (hashed). */
+  | "bookingRequest"
+  | "bookingRequestMobile"
+  /** Moving between booking form steps (each step is checked on the server). */
+  | "bookingStep"
+  /** Guest tracking lookups: per IP, and per reference code. */
+  | "trackLookup"
+  | "trackLookupReference"
+  /** Cancellation and rescheduling requests from tracking. */
+  | "changeRequest";
 
 export class RateLimitedError extends Error {
   readonly code = "RATE_LIMITED";

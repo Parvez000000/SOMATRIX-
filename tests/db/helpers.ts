@@ -124,9 +124,7 @@ export function bookingInput(overrides: Record<string, unknown> = {}) {
     preferredDate: dateInDays(3),
     preferredTimeSlot: "MORNING",
     contactConsent: true,
-    privacyNoticeAccepted: true,
     emergencyAcknowledged: true,
-    chargeRulesAcknowledged: true,
     practitionerShareConsent: true,
     ...overrides,
   };

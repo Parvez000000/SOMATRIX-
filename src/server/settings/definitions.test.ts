@@ -12,6 +12,14 @@ describe("settings", () => {
       visibilityHoursAfter: 12,
       travelBufferMinutes: 30,
       defaultVisitMinutes: 60,
+      urgentKeywords: [
+        "chest pain",
+        "cannot breathe",
+        "can't breathe",
+        "unconscious",
+        "severe bleeding",
+        "head injury",
+      ],
     });
   });
 
@@ -26,5 +34,14 @@ describe("settings", () => {
     expect(s.visibilityHoursAfter).toBe(12);
     expect(s.cancellationChargePaise).toBe(10000);
     expect(s).not.toHaveProperty("unknown");
+  });
+
+  it("accepts an urgent keyword list and rejects a bad one", () => {
+    expect(
+      resolveSettings([{ key: "urgentKeywords", value: ["Fainted "] }]).urgentKeywords,
+    ).toEqual(["fainted"]);
+    expect(
+      resolveSettings([{ key: "urgentKeywords", value: "chest pain" }]).urgentKeywords,
+    ).toEqual(DEFAULT_SETTINGS.urgentKeywords);
   });
 });
