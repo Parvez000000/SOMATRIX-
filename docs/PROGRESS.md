@@ -20,7 +20,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 ## Assumptions
 
 - Booking reference display format: the brief's paste showed a garbled separator; assumed a hyphen (SOM-XXXXX-XXXXX). NEEDS CONFIRMATION.
-- Part 1: provider keys (`EMAIL_*`, `STORAGE_*`, TURNSTILE_SECRET_KEY, CRON_SECRET, RATE_LIMIT_REDIS_URL) and the public support/Turnstile values are optional only when APP_ENV=development. They are required in staging as well as production, so staging mirrors production. NEEDS CONFIRMATION.
+- Part 1: provider keys (`EMAIL_*`, `STORAGE_*`, TURNSTILE_SECRET_KEY, CRON_SECRET, RATE_LIMIT_REDIS_URL) and the public support/Turnstile values are optional only when APP_ENV=development. They are required in staging as well as production, so staging mirrors production. Confirmed by Gursimar on 2026-12-10.
 - Part 1: CRON_SECRET and PASSWORD_PEPPER must be at least 32 bytes, like SESSION_SECRET.
 - Part 1: when APP_ENV=production, NODE_ENV must also be production and APP_URL must use https.
 - Part 1: env is validated at server start through src/instrumentation.ts, which prints the problem list (names only, never values) and exits with code 1.
