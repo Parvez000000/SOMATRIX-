@@ -10,6 +10,7 @@ import "server-only";
 import { parseServerEnv, type ServerEnv } from "./env.schema";
 
 export type { ServerEnv };
+export { parseOldKeys } from "./env.schema";
 
 /** Validated once, when the module is first loaded (at server start via src/instrumentation.ts). */
 export const env: ServerEnv = parseServerEnv(process.env);

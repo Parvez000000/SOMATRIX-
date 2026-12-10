@@ -1,0 +1,784 @@
+// SOMATRIX database schema (PostgreSQL). See docs/DATABASE.md.
+//
+// Conventions:
+//  - All ids are UUIDs. All instants are timestamptz in UTC. Money is integer paise.
+//  - Fields ending in `Enc` hold AES-256-GCM ciphertext produced by src/lib/security/crypto.ts.
+//    They are never returned to clients as-is.
+//  - Fields ending in `Hash` hold SHA-256 of a random 256-bit token, or argon2id for secrets
+//    a person types (passwords, recovery codes).
+//  - Pin code and locality stay readable because coverage checks need them.
+//  - Extra CHECK constraints, partial indexes and append-only triggers live in the migration SQL.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- Enums
+
+enum Role {
+  CUSTOMER
+  PRACTITIONER
+  REPRESENTATIVE
+  ADMIN
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum ServiceVisibilityRule {
+  ALWAYS
+  NEEDS_APPROVED_PRACTITIONER
+}
+
+enum PractitionerStatus {
+  APPLIED
+  UNDER_REVIEW
+  VERIFIED
+  SUSPENDED
+}
+
+enum CredentialType {
+  IDENTITY
+  QUALIFICATION
+  REGISTRATION
+  TRAINING
+}
+
+enum BookingFor {
+  SELF
+  SOMEONE_ELSE
+}
+
+enum AgeBand {
+  UNDER_18
+  AGE_18_59
+  AGE_60_PLUS
+}
+
+/// Morning 08:00-12:00, Afternoon 12:00-16:00, Evening 16:00-20:00 (Asia/Kolkata).
+enum TimeSlot {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum BookingStatus {
+  REQUEST_RECEIVED
+  AWAITING_CUSTOMER_CALL
+  AVAILABILITY_CHECKED
+  PRACTITIONER_ASSIGNED
+  CONFIRMED
+  VISIT_IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum CancelReason {
+  CUSTOMER_REQUEST
+  OUT_OF_AREA
+  NO_PRACTITIONER
+  UNREACHABLE
+  SPAM_OR_INVALID
+  NOT_SUITABLE
+  OTHER
+}
+
+enum InitiatedBy {
+  CUSTOMER
+  SOMATRIX
+}
+
+enum ConsentSource {
+  FORM
+  CALL
+}
+
+enum VisitOutcome {
+  SERVICE_PROVIDED
+  NOT_SUITABLE_REFERRED
+  CUSTOMER_UNAVAILABLE
+  OTHER
+}
+
+enum ActorRole {
+  GUEST
+  CUSTOMER
+  PRACTITIONER
+  REPRESENTATIVE
+  ADMIN
+  SYSTEM
+}
+
+enum BookingEventType {
+  CREATED
+  STATUS_CHANGED
+  PRACTITIONER_ASSIGNED
+  PRACTITIONER_UNASSIGNED
+  CONSENT_RECORDED
+  CUSTOMER_ACCEPTED
+  FEE_QUOTED
+  WINDOW_SET
+  FLAG_CHANGED
+  CHANGE_REQUESTED
+  CHANGE_REQUEST_HANDLED
+  CHARGE_CREATED
+  CHARGE_WAIVED
+  PAYMENT_RECORDED
+}
+
+enum CommChannel {
+  CALL
+  WHATSAPP
+  SMS
+  OTHER
+}
+
+enum CommDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum ChangeRequestType {
+  CANCEL
+  RESCHEDULE
+}
+
+enum ChangeRequestStatus {
+  OPEN
+  APPLIED
+  REJECTED
+}
+
+enum ChargeType {
+  CANCELLATION
+  RESCHEDULE
+}
+
+enum ChargeStatus {
+  PENDING
+  WAIVED
+  COLLECTED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  OTHER
+}
+
+enum StaffTaskType {
+  PRACTITIONER_ISSUE
+  DATA_REQUEST
+  SERVICE_NOT_OFFERED
+  OTHER
+}
+
+enum StaffTaskStatus {
+  OPEN
+  DONE
+}
+
+enum ConsentType {
+  CONTACT
+  PRIVACY_NOTICE
+  EMERGENCY_ACK
+  CHARGE_RULES
+  PRACTITIONER_SHARE
+  PRACTITIONER_DISPLAY
+}
+
+enum ContactMessageStatus {
+  NEW
+  HANDLED
+}
+
+enum DataRequestType {
+  EXPORT
+  DELETE
+  CORRECTION
+}
+
+enum DataRequestStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+enum AvailabilityExceptionKind {
+  UNAVAILABLE
+  EXTRA_AVAILABLE
+}
+
+// ---------------------------------------------------------------- Accounts and tokens
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  /// Always lowercase (CHECK constraint).
+  email             String     @unique
+  /// argon2id with pepper. Null while INVITED.
+  passwordHash      String?
+  name              String
+  mobileE164        String?
+  role              Role
+  status            UserStatus @default(ACTIVE)
+  emailVerifiedAt   DateTime?
+  failedLoginCount  Int        @default(0)
+  lockedUntil       DateTime?
+  /// Sessions created before this moment are invalid.
+  passwordChangedAt DateTime?
+  lastLoginAt       DateTime?
+  /// Staff two-factor secret, encrypted.
+  totpSecretEnc     String?
+  totpEnabledAt     DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  recoveryCodes           RecoveryCode[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  invitationsSent         InvitationToken[]        @relation("InvitedBy")
+  practitionerProfile     PractitionerProfile?     @relation("PractitionerUser")
+  bookings                Booking[]                @relation("BookingCustomer")
+  consentRecords          ConsentRecord[]          @relation("ConsentUser")
+  dataRequests            DataRequest[]            @relation("DataRequestUser")
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Session {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  lastUsedAt  DateTime  @default(now())
+  revokedAt   DateTime?
+  mfaPassedAt DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model InvitationToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  /// Invitee, lowercase.
+  email       String
+  /// Staff roles only (CHECK constraint: never CUSTOMER).
+  role        Role
+  invitedById String    @db.Uuid
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  invitedBy   User      @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([email])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------- Catalogue and coverage
+
+/// Wet cupping / hijama is rejected by src/server/services/serviceGuard.ts and by a CHECK constraint.
+model Service {
+  id                     String                @id @default(uuid()) @db.Uuid
+  slug                   String                @unique
+  name                   String
+  description            String
+  visibilityRule         ServiceVisibilityRule
+  isActive               Boolean               @default(false)
+  defaultDurationMinutes Int
+  feeGuidanceMinPaise    Int?
+  feeGuidanceMaxPaise    Int?
+  sortOrder              Int                   @default(0)
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  concerns          Concern[]
+  approvals         ServiceApproval[]
+  requestedBookings Booking[]         @relation("RequestedService")
+  finalBookings     Booking[]         @relation("FinalService")
+}
+
+model Concern {
+  id               String    @id @default(uuid()) @db.Uuid
+  slug             String    @unique
+  label            String
+  defaultServiceId String?   @db.Uuid
+  isActive         Boolean   @default(true)
+  sortOrder        Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  defaultService   Service?  @relation(fields: [defaultServiceId], references: [id], onDelete: SetNull)
+  bookings         Booking[]
+}
+
+model CoverageArea {
+  id        String   @id @default(uuid()) @db.Uuid
+  pinCode   String   @unique
+  locality  String
+  /// City or district name.
+  district  String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  practitioners PractitionerCoverage[]
+}
+
+// ---------------------------------------------------------------- Practitioners
+
+model PractitionerProfile {
+  id                 String             @id @default(uuid()) @db.Uuid
+  userId             String             @unique @db.Uuid
+  displayName        String
+  bio                String?
+  /// Private storage key. Never returned in public DTOs.
+  photoKey           String?
+  /// Practitioner agreed that their name and verified credentials may be shown to customers.
+  displayConsentAt   DateTime?
+  status             PractitionerStatus @default(APPLIED)
+  identityVerifiedAt DateTime?
+  verifiedByUserId   String?            @db.Uuid
+  /// Internal admin notes, encrypted.
+  notesEnc           String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation("PractitionerUser", fields: [userId], references: [id], onDelete: Restrict)
+
+  credentials            Credential[]
+  serviceApprovals       ServiceApproval[]
+  coverage               PractitionerCoverage[]
+  availabilityRules      AvailabilityRule[]
+  availabilityExceptions AvailabilityException[]
+  assignedBookings       Booking[]               @relation("AssignedPractitioner")
+}
+
+model Credential {
+  id               String              @id @default(uuid()) @db.Uuid
+  practitionerId   String              @db.Uuid
+  type             CredentialType
+  /// Shown exactly as verified.
+  title            String
+  issuer           String
+  number           String?
+  issuedAt         DateTime?           @db.Date
+  expiresAt        DateTime?           @db.Date
+  /// An expired required credential blocks assignment.
+  isRequired       Boolean             @default(true)
+  verifiedAt       DateTime?
+  verifiedByUserId String?             @db.Uuid
+  showToCustomers  Boolean             @default(false)
+  /// Private storage keys. Never returned in DTOs.
+  documentKeys     String[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  practitioner     PractitionerProfile @relation(fields: [practitionerId], references: [id], onDelete: Cascade)
+
+  @@index([practitionerId])
+}
+
+/// At most one non-revoked approval per (practitioner, service): partial unique index in the migration.
+model ServiceApproval {
+  id               String              @id @default(uuid()) @db.Uuid
+  practitionerId   String              @db.Uuid
+  serviceId        String              @db.Uuid
+  approvedByUserId String              @db.Uuid
+  approvedAt       DateTime            @default(now())
+  scopeNotes       String?
+  revokedAt        DateTime?
+  revokedByUserId  String?             @db.Uuid
+  practitioner     PractitionerProfile @relation(fields: [practitionerId], references: [id], onDelete: Cascade)
+  service          Service             @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@index([serviceId, revokedAt])
+  @@index([practitionerId])
+}
+
+model PractitionerCoverage {
+  id             String              @id @default(uuid()) @db.Uuid
+  practitionerId String              @db.Uuid
+  pinCode        String
+  practitioner   PractitionerProfile @relation(fields: [practitionerId], references: [id], onDelete: Cascade)
+  area           CoverageArea        @relation(fields: [pinCode], references: [pinCode], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([practitionerId, pinCode])
+  @@index([pinCode])
+}
+
+/// Weekly rule in Asia/Kolkata wall-clock minutes after midnight.
+model AvailabilityRule {
+  id              String              @id @default(uuid()) @db.Uuid
+  practitionerId  String              @db.Uuid
+  /// 0 = Sunday ... 6 = Saturday.
+  weekday         Int
+  startMinute     Int
+  endMinute       Int
+  validFrom       DateTime?           @db.Date
+  validUntil      DateTime?           @db.Date
+  updatedByUserId String              @db.Uuid
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  practitioner    PractitionerProfile @relation(fields: [practitionerId], references: [id], onDelete: Cascade)
+
+  @@index([practitionerId, weekday])
+}
+
+/// Date-specific change. Null start/end minutes mean the whole day.
+model AvailabilityException {
+  id              String                    @id @default(uuid()) @db.Uuid
+  practitionerId  String                    @db.Uuid
+  /// Calendar date in Asia/Kolkata.
+  date            DateTime                  @db.Date
+  kind            AvailabilityExceptionKind
+  startMinute     Int?
+  endMinute       Int?
+  updatedByUserId String                    @db.Uuid
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+  practitioner    PractitionerProfile       @relation(fields: [practitionerId], references: [id], onDelete: Cascade)
+
+  @@index([practitionerId, date])
+}
+
+// ---------------------------------------------------------------- Bookings
+
+model Booking {
+  id                    String        @id @default(uuid()) @db.Uuid
+  /// 10 Crockford base32 characters, shown as SOM-XXXXX-XXXXX.
+  referenceCode         String        @unique
+  /// SHA-256 of the guest tracking token.
+  guestAccessTokenHash  String?       @unique
+  /// Null for guests.
+  userId                String?       @db.Uuid
+  contactName           String
+  contactMobileE164     String
+  bookingFor            BookingFor
+  patientName           String?
+  patientAgeBand        AgeBand
+  requestedServiceId    String?       @db.Uuid
+  concernId             String?       @db.Uuid
+  finalServiceId        String?       @db.Uuid
+  concernTextEnc        String?
+  existingConditionEnc  String?
+  accessibilityNeedsEnc String?
+  addressLineEnc        String
+  landmarkEnc           String?
+  accessInstructionsEnc String?
+  locality              String
+  pinCode               String
+  /// Calendar date in Asia/Kolkata.
+  preferredDate         DateTime      @db.Date
+  preferredTimeSlot     TimeSlot
+  timeFlexible          Boolean       @default(false)
+  status                BookingStatus @default(REQUEST_RECEIVED)
+  possibleDuplicate     Boolean       @default(false)
+  possibleUrgent        Boolean       @default(false)
+  /// Free text mentioned a service SOMATRIX does not offer.
+  serviceNotOffered     Boolean       @default(false)
+  contactConsentAt      DateTime
+  emergencyAckAt        DateTime
+  /// The cancellation and rescheduling charge rules were shown before submitting.
+  chargeRulesAckAt      DateTime
+  privacyNoticeVersion  String
+
+  practitionerShareConsentAt     DateTime?
+  practitionerShareConsentSource ConsentSource?
+  /// PractitionerProfile.id
+  assignedPractitionerId         String?        @db.Uuid
+  arrivalWindowStart             DateTime?
+  arrivalWindowEnd               DateTime?
+  /// Travel is included in the fee.
+  quotedFeePaise                 Int?
+  customerAcceptedAt             DateTime?
+  /// Acceptance is tied to one practitioner. Re-assignment invalidates it.
+  customerAcceptedPractitionerId String?        @db.Uuid
+  confirmedAt                    DateTime?
+  visitStartedAt                 DateTime?
+  completedAt                    DateTime?
+  visitOutcome                   VisitOutcome?
+  cancelledAt                    DateTime?
+  cancelReason                   CancelReason?
+  cancelledBy                    InitiatedBy?
+  followUpOfBookingId            String?        @db.Uuid
+  createdAt                      DateTime       @default(now())
+  updatedAt                      DateTime       @updatedAt
+
+  user                 User?                @relation("BookingCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  requestedService     Service?             @relation("RequestedService", fields: [requestedServiceId], references: [id], onDelete: Restrict)
+  finalService         Service?             @relation("FinalService", fields: [finalServiceId], references: [id], onDelete: Restrict)
+  concern              Concern?             @relation(fields: [concernId], references: [id], onDelete: Restrict)
+  assignedPractitioner PractitionerProfile? @relation("AssignedPractitioner", fields: [assignedPractitionerId], references: [id], onDelete: Restrict)
+  followUpOf           Booking?             @relation("FollowUp", fields: [followUpOfBookingId], references: [id], onDelete: SetNull)
+  followUps            Booking[]            @relation("FollowUp")
+
+  events         BookingEvent[]
+  communications CommunicationLog[]
+  changeRequests ChangeRequest[]
+  charges        CustomerCharge[]
+  payment        VisitPayment?
+  visitNotes     VisitNote[]
+  feedback       Feedback?
+  staffTasks     StaffTask[]
+  consentRecords ConsentRecord[]    @relation("ConsentBooking")
+  dataRequests   DataRequest[]      @relation("DataRequestBooking")
+
+  @@index([status, createdAt])
+  @@index([pinCode])
+  @@index([userId, createdAt])
+  @@index([assignedPractitionerId, arrivalWindowStart, arrivalWindowEnd])
+  @@index([contactMobileE164, createdAt])
+}
+
+/// Append-only: UPDATE and DELETE are blocked by a trigger.
+model BookingEvent {
+  id          String           @id @default(uuid()) @db.Uuid
+  bookingId   String           @db.Uuid
+  type        BookingEventType
+  fromStatus  BookingStatus?
+  toStatus    BookingStatus?
+  actorUserId String?          @db.Uuid
+  actorRole   ActorRole
+  /// Codes and ids only. Never personal data.
+  metadata    Json?
+  createdAt   DateTime         @default(now())
+  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+}
+
+model CommunicationLog {
+  id        String        @id @default(uuid()) @db.Uuid
+  bookingId String        @db.Uuid
+  channel   CommChannel
+  direction CommDirection
+  noteEnc   String?
+  byUserId  String        @db.Uuid
+  at        DateTime      @default(now())
+  booking   Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, at])
+}
+
+model ChangeRequest {
+  id                   String              @id @default(uuid()) @db.Uuid
+  bookingId            String              @db.Uuid
+  type                 ChangeRequestType
+  initiatedBy          InitiatedBy
+  requestedNewDate     DateTime?           @db.Date
+  requestedNewTimeSlot TimeSlot?
+  /// Booking status when the request was made. Decides whether a charge applies.
+  statusAtRequest      BookingStatus
+  status               ChangeRequestStatus @default(OPEN)
+  handledByUserId      String?             @db.Uuid
+  handledAt            DateTime?
+  createdAt            DateTime            @default(now())
+  booking              Booking             @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  charge               CustomerCharge?
+
+  @@index([bookingId])
+  @@index([status, createdAt])
+}
+
+model CustomerCharge {
+  id              String         @id @default(uuid()) @db.Uuid
+  bookingId       String         @db.Uuid
+  changeRequestId String?        @unique @db.Uuid
+  type            ChargeType
+  /// Copied from Settings when the charge is created.
+  amountPaise     Int
+  status          ChargeStatus   @default(PENDING)
+  waiverReason    String?
+  waivedByUserId  String?        @db.Uuid
+  waivedAt        DateTime?
+  collectedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  booking         Booking        @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  changeRequest   ChangeRequest? @relation(fields: [changeRequestId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId])
+  @@index([status])
+}
+
+model VisitPayment {
+  id               String        @id @default(uuid()) @db.Uuid
+  bookingId        String        @unique @db.Uuid
+  amountPaise      Int
+  method           PaymentMethod
+  collectedAt      DateTime
+  recordedByUserId String        @db.Uuid
+  /// Short payment reference only (for example a UPI reference).
+  note             String?
+  createdAt        DateTime      @default(now())
+  booking          Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+}
+
+/// Only used when VISIT_NOTES_ENABLED is true.
+model VisitNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @db.Uuid
+  authorId   String   @db.Uuid
+  contentEnc String
+  createdAt  DateTime @default(now())
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+}
+
+model Feedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  bookingId String   @unique @db.Uuid
+  /// 1 to 5 (CHECK constraint).
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------- Operations, privacy, audit
+
+model StaffTask {
+  id             String          @id @default(uuid()) @db.Uuid
+  type           StaffTaskType
+  bookingId      String?         @db.Uuid
+  dataRequestId  String?         @db.Uuid
+  /// Null when raised by the system.
+  raisedByUserId String?         @db.Uuid
+  status         StaffTaskStatus @default(OPEN)
+  noteEnc        String?
+  doneByUserId   String?         @db.Uuid
+  doneAt         DateTime?
+  createdAt      DateTime        @default(now())
+  booking        Booking?        @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  dataRequest    DataRequest?    @relation(fields: [dataRequestId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([bookingId])
+}
+
+/// Exactly one of userId and bookingId is set (CHECK constraint).
+model ConsentRecord {
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String?       @db.Uuid
+  bookingId        String?       @db.Uuid
+  type             ConsentType
+  policyVersion    String
+  source           ConsentSource
+  /// The representative who recorded it, when source is CALL.
+  recordedByUserId String?       @db.Uuid
+  acceptedAt       DateTime      @default(now())
+  withdrawnAt      DateTime?
+  ipHash           String?
+  user             User?         @relation("ConsentUser", fields: [userId], references: [id], onDelete: Cascade)
+  booking          Booking?      @relation("ConsentBooking", fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([bookingId])
+}
+
+/// Append-only: UPDATE and DELETE are blocked by a trigger.
+model AuditLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  actorUserId String?   @db.Uuid
+  actorRole   ActorRole
+  /// For example booking.view_contact
+  action      String
+  targetType  String
+  targetId    String?
+  /// Codes and ids only. Never personal data.
+  metadata    Json?
+  ipHash      String?
+  requestId   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([targetType, targetId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([createdAt])
+}
+
+/// At least one of mobileE164 and email is set (CHECK constraint).
+model ContactMessage {
+  id              String               @id @default(uuid()) @db.Uuid
+  name            String
+  mobileE164      String?
+  email           String?
+  /// May contain health details, so encrypted.
+  messageEnc      String
+  status          ContactMessageStatus @default(NEW)
+  handledByUserId String?              @db.Uuid
+  handledAt       DateTime?
+  createdAt       DateTime             @default(now())
+
+  @@index([status, createdAt])
+}
+
+model DataRequest {
+  id                 String            @id @default(uuid()) @db.Uuid
+  type               DataRequestType
+  userId             String?           @db.Uuid
+  bookingId          String?           @db.Uuid
+  /// What the requester gave us to identify themselves (for example a booking reference).
+  requesterReference String
+  detailsEnc         String?
+  status             DataRequestStatus @default(OPEN)
+  handledByUserId    String?           @db.Uuid
+  completedAt        DateTime?
+  createdAt          DateTime          @default(now())
+  user               User?             @relation("DataRequestUser", fields: [userId], references: [id], onDelete: SetNull)
+  booking            Booking?          @relation("DataRequestBooking", fields: [bookingId], references: [id], onDelete: SetNull)
+  staffTasks         StaffTask[]
+
+  @@index([status, createdAt])
+}
+
+/// Typed and validated per key in src/server/repositories/settings.ts.
+model Setting {
+  key             String   @id
+  value           Json
+  updatedByUserId String?  @db.Uuid
+  updatedAt       DateTime @updatedAt
+}

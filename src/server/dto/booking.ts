@@ -1,0 +1,112 @@
+/**
+ * Booking DTOs. Each audience gets its own shape. None of them carries
+ * ciphertext, token hashes, document keys or internal notes.
+ */
+import type {
+  AgeBand,
+  BookingFor,
+  BookingStatus,
+  CancelReason,
+  CredentialType,
+  TimeSlot,
+} from "@/generated/prisma/enums";
+
+export interface BookingCreatedDTO {
+  bookingId: string;
+  /** Formatted SOM-XXXXX-XXXXX */
+  reference: string;
+  status: BookingStatus;
+  /** Only for guests, returned once. The server keeps only its hash. */
+  guestAccessToken: string | null;
+}
+
+export interface PractitionerPublicDTO {
+  displayName: string;
+  /** Only credentials marked showToCustomers and verified, titles exactly as verified. */
+  credentials: { type: CredentialType; title: string; issuer: string }[];
+}
+
+/** What a guest sees with their reference and tracking token: no address or health text. */
+export interface GuestBookingDTO {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  serviceName: string | null;
+  concernLabel: string | null;
+  preferredDate: string;
+  preferredTimeSlot: TimeSlot;
+  locality: string;
+  arrivalWindowStart: Date | null;
+  arrivalWindowEnd: Date | null;
+  quotedFeePaise: number | null;
+  /** Shown once assigned and the practitioner agreed to be shown. */
+  practitioner: PractitionerPublicDTO | null;
+  cancelReason: CancelReason | null;
+  createdAt: Date;
+}
+
+/** What a signed-in customer sees for their own booking. */
+export interface CustomerBookingDTO extends GuestBookingDTO {
+  contactName: string;
+  contactMobileE164: string;
+  bookingFor: BookingFor;
+  patientName: string | null;
+  patientAgeBand: AgeBand;
+  addressLine: string;
+  landmark: string | null;
+  pinCode: string;
+  accessInstructions: string | null;
+  concernText: string | null;
+  existingCondition: string | null;
+  accessibilityNeeds: string | null;
+  timeFlexible: boolean;
+}
+
+/** Outside the visibility window a practitioner sees only service, date and status. */
+export interface PractitionerBookingSummaryDTO {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  serviceName: string | null;
+  preferredDate: string;
+  arrivalWindowStart: Date | null;
+  arrivalWindowEnd: Date | null;
+  /** Present only inside the visibility window. */
+  visitDetails: PractitionerVisitDetailsDTO | null;
+}
+
+export interface PractitionerVisitDetailsDTO {
+  patientName: string;
+  patientAgeBand: AgeBand;
+  contactMobileE164: string;
+  addressLine: string;
+  landmark: string | null;
+  locality: string;
+  pinCode: string;
+  accessInstructions: string | null;
+  concernLabel: string | null;
+  concernText: string | null;
+  existingCondition: string | null;
+  accessibilityNeeds: string | null;
+}
+
+/** Representatives and admins. Every read of this is audit-logged. */
+export interface StaffBookingDTO extends CustomerBookingDTO {
+  userId: string | null;
+  isGuest: boolean;
+  requestedServiceName: string | null;
+  finalServiceName: string | null;
+  possibleDuplicate: boolean;
+  possibleUrgent: boolean;
+  serviceNotOffered: boolean;
+  practitionerShareConsentAt: Date | null;
+  practitionerShareConsentSource: "FORM" | "CALL" | null;
+  assignedPractitionerId: string | null;
+  customerAcceptedAt: Date | null;
+  customerAcceptedPractitionerId: string | null;
+  confirmedAt: Date | null;
+  completedAt: Date | null;
+  cancelledAt: Date | null;
+  followUpOfBookingId: string | null;
+  updatedAt: Date;
+}
