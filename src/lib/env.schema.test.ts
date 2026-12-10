@@ -1,0 +1,209 @@
+import { describe, expect, it } from "vitest";
+
+import { EnvValidationError, parseServerEnv } from "./env.schema";
+
+// Obviously fake values built at runtime so secret scanners stay quiet.
+const fakeSecret = (ch: string, bytes = 32) => ch.repeat(bytes);
+const fakeKey = Buffer.alloc(32, 7).toString("base64");
+
+const devEnv = {
+  APP_ENV: "development",
+  NODE_ENV: "development",
+  APP_URL: "http://localhost:3000",
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/somatrix_test",
+  SESSION_SECRET: fakeSecret("s"),
+  FIELD_ENCRYPTION_KEY: fakeKey,
+  FIELD_ENCRYPTION_KEY_ID: "k1",
+  PASSWORD_PEPPER: fakeSecret("p"),
+};
+
+const providerEnv = {
+  EMAIL_API_KEY: "test-email-key",
+  EMAIL_FROM: "SOMATRIX <no-reply@example.com>",
+  STORAGE_ENDPOINT: "https://storage.example.com",
+  STORAGE_BUCKET: "test-bucket",
+  STORAGE_ACCESS_KEY: "test-access",
+  STORAGE_SECRET_KEY: "test-secret",
+  TURNSTILE_SECRET_KEY: "test-turnstile",
+  CRON_SECRET: fakeSecret("c"),
+  RATE_LIMIT_REDIS_URL: "rediss://default:pw@redis.example.com:6379",
+  NEXT_PUBLIC_SUPPORT_PHONE: "+91 00000 00000",
+  NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com",
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-site-key",
+};
+
+const prodEnv = {
+  ...devEnv,
+  ...providerEnv,
+  APP_ENV: "production",
+  NODE_ENV: "production",
+  APP_URL: "https://somatrix.example.com",
+};
+
+function problemsFor(source: Record<string, string | undefined>): string[] {
+  try {
+    parseServerEnv(source);
+  } catch (error) {
+    expect(error).toBeInstanceOf(EnvValidationError);
+    return (error as EnvValidationError).problems;
+  }
+  throw new Error("expected parseServerEnv to throw");
+}
+
+describe("parseServerEnv", () => {
+  it("accepts a minimal development env and applies defaults", () => {
+    const env = parseServerEnv(devEnv);
+    expect(env.APP_ENV).toBe("development");
+    expect(env.VISIT_NOTES_ENABLED).toBe(false);
+    expect(env.ALLOW_PLACEHOLDER_CONTENT).toBe(false);
+    expect(env.COVERAGE_MODE).toBe("block");
+    expect(env.NEXT_PUBLIC_SITE_NAME).toBe("SOMATRIX");
+    expect(env.isProduction).toBe(false);
+    expect(env.EMAIL_API_KEY).toBeUndefined();
+  });
+
+  it("accepts a complete production env", () => {
+    const env = parseServerEnv(prodEnv);
+    expect(env.isProduction).toBe(true);
+    expect(env.EMAIL_API_KEY).toBe("test-email-key");
+  });
+
+  it("returns a frozen object", () => {
+    expect(Object.isFrozen(parseServerEnv(devEnv))).toBe(true);
+  });
+
+  it.each(Object.keys(devEnv))("rejects a missing %s", (key) => {
+    const problems = problemsFor({ ...devEnv, [key]: undefined });
+    expect(problems.some((p) => p.startsWith(key))).toBe(true);
+  });
+
+  it("treats an empty value as missing", () => {
+    expect(problemsFor({ ...devEnv, SESSION_SECRET: "   " })).toContain(
+      "SESSION_SECRET is required",
+    );
+  });
+
+  it("rejects a SESSION_SECRET shorter than 32 bytes", () => {
+    expect(problemsFor({ ...devEnv, SESSION_SECRET: fakeSecret("s", 31) })).toContain(
+      "SESSION_SECRET must be at least 32 bytes long",
+    );
+  });
+
+  it("rejects a short PASSWORD_PEPPER", () => {
+    expect(problemsFor({ ...devEnv, PASSWORD_PEPPER: "short" })).toContain(
+      "PASSWORD_PEPPER must be at least 32 bytes long",
+    );
+  });
+
+  it.each([
+    ["not base64", "!!!not-base64!!!"],
+    ["16 bytes", Buffer.alloc(16).toString("base64")],
+    ["33 bytes", Buffer.alloc(33).toString("base64")],
+  ])("rejects a FIELD_ENCRYPTION_KEY that is %s", (_label, value) => {
+    expect(problemsFor({ ...devEnv, FIELD_ENCRYPTION_KEY: value })).toContain(
+      "FIELD_ENCRYPTION_KEY must be base64 that decodes to exactly 32 bytes",
+    );
+  });
+
+  it("rejects an invalid key id", () => {
+    expect(problemsFor({ ...devEnv, FIELD_ENCRYPTION_KEY_ID: "has spaces" })[0]).toMatch(
+      /^FIELD_ENCRYPTION_KEY_ID/,
+    );
+  });
+
+  it("rejects an unknown APP_ENV", () => {
+    expect(problemsFor({ ...devEnv, APP_ENV: "prod" })[0]).toMatch(/^APP_ENV must be one of/);
+  });
+
+  it("rejects a non-postgres DATABASE_URL", () => {
+    expect(problemsFor({ ...devEnv, DATABASE_URL: "mysql://localhost/db" })[0]).toMatch(
+      /^DATABASE_URL/,
+    );
+  });
+
+  it("rejects a boolean flag that is not true/false", () => {
+    expect(problemsFor({ ...devEnv, VISIT_NOTES_ENABLED: "yes" })[0]).toMatch(
+      /^VISIT_NOTES_ENABLED/,
+    );
+  });
+
+  it("parses VISIT_NOTES_ENABLED=true", () => {
+    expect(parseServerEnv({ ...devEnv, VISIT_NOTES_ENABLED: "true" }).VISIT_NOTES_ENABLED).toBe(
+      true,
+    );
+  });
+
+  it("only allows COVERAGE_MODE=block", () => {
+    expect(problemsFor({ ...devEnv, COVERAGE_MODE: "allow" })[0]).toMatch(/^COVERAGE_MODE/);
+  });
+
+  it("validates provider values in development when they are set", () => {
+    expect(problemsFor({ ...devEnv, STORAGE_ENDPOINT: "not a url" })[0]).toMatch(
+      /^STORAGE_ENDPOINT/,
+    );
+  });
+
+  it.each(["staging", "production"])("requires every provider key when APP_ENV=%s", (appEnv) => {
+    const problems = problemsFor({
+      ...devEnv,
+      APP_ENV: appEnv,
+      NODE_ENV: "production",
+      APP_URL: "https://somatrix.example.com",
+    });
+    for (const key of Object.keys(providerEnv)) {
+      expect(problems.some((p) => p.startsWith(key))).toBe(true);
+    }
+  });
+
+  it("allows placeholder content in development and staging", () => {
+    expect(
+      parseServerEnv({ ...devEnv, ALLOW_PLACEHOLDER_CONTENT: "true" }).ALLOW_PLACEHOLDER_CONTENT,
+    ).toBe(true);
+    expect(
+      parseServerEnv({ ...prodEnv, APP_ENV: "staging", ALLOW_PLACEHOLDER_CONTENT: "true" })
+        .ALLOW_PLACEHOLDER_CONTENT,
+    ).toBe(true);
+  });
+
+  it("refuses placeholder content in production", () => {
+    expect(problemsFor({ ...prodEnv, ALLOW_PLACEHOLDER_CONTENT: "true" })).toContain(
+      "ALLOW_PLACEHOLDER_CONTENT may be true only when APP_ENV is development or staging",
+    );
+  });
+
+  it("requires https and NODE_ENV=production in production", () => {
+    const problems = problemsFor({
+      ...prodEnv,
+      APP_URL: "http://x.example.com",
+      NODE_ENV: "development",
+    });
+    expect(problems).toContain("APP_URL must use https when APP_ENV is production");
+    expect(problems).toContain("NODE_ENV must be production when APP_ENV is production");
+  });
+
+  it("reports every problem at once", () => {
+    expect(problemsFor({}).length).toBeGreaterThanOrEqual(Object.keys(devEnv).length);
+  });
+
+  it("never includes a variable's value in the error message", () => {
+    const leaky = "THIS-VALUE-MUST-NOT-APPEAR";
+    const source = {
+      ...prodEnv,
+      SESSION_SECRET: leaky,
+      PASSWORD_PEPPER: leaky,
+      FIELD_ENCRYPTION_KEY: leaky,
+      DATABASE_URL: `mysql://${leaky}`,
+      APP_ENV: leaky,
+      CRON_SECRET: leaky,
+      EMAIL_FROM: leaky,
+      VISIT_NOTES_ENABLED: leaky,
+    };
+    try {
+      parseServerEnv(source);
+      throw new Error("expected to throw");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      expect((error as Error).message).not.toContain(leaky);
+    }
+  });
+});
