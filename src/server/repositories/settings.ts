@@ -48,3 +48,20 @@ export async function updateSetting(actor: Actor, key: string, value: unknown): 
   });
   return loadSettings();
 }
+
+/** Charge rules shown to the public (amounts and from which status they apply). */
+export interface PublicChargeRulesDTO {
+  cancellationChargePaise: number;
+  rescheduleChargePaise: number;
+  chargeFromStatus: Settings["chargeFromStatus"];
+}
+
+/** Anyone. Only the charge rules, which must be shown before a customer submits a request. */
+export async function getPublicChargeRules(_actor: Actor): Promise<PublicChargeRulesDTO> {
+  const s = await loadSettings();
+  return {
+    cancellationChargePaise: s.cancellationChargePaise,
+    rescheduleChargePaise: s.rescheduleChargePaise,
+    chargeFromStatus: s.chargeFromStatus,
+  };
+}

@@ -5,7 +5,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 1: Scaffold and secrets baseline
 - [x] Part 2: Database
 - [x] Part 3: Auth and access control
-- [ ] Part 4: Design system and public site
+- [x] Part 4: Design system and public site
 - [ ] Part 5: Services, coverage areas, practitioner records
 - [ ] Part 6: Booking request and tracking
 - [ ] Part 7: Operations panel
@@ -61,6 +61,31 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   created in Part 5, not at invitation.
 - Part 3: new dependencies otplib 13.6.0 and qrcode 1.5.4 (QR rendered server-side as SVG). The common-password list
   is SecLists 10k-most-common (MIT), vendored in `src/lib/security/commonPasswords.data.ts`.
+- Part 4: Tailwind's default colours, radii and shadows are switched off in `src/app/globals.css`; only the
+  CLAUDE.md palette exists as tokens (plus white, used only for text on the sage600 button).
+- Part 4: fonts (Lora 600, Nunito Sans, Noto Sans Devanagari fallback) come from `next/font/google`, which downloads
+  them at build time and serves them from the site. The build needs network access to Google Fonts; no font request
+  goes to a third party at runtime (an e2e test checks there are no third-party requests).
+- Part 4: public pages live in the `src/app/(public)` route group (header, footer, sticky mobile bar). Account and
+  staff pages keep their plain `PageShell` frame but now use the new fonts and palette.
+- Part 4: `/design-system` is `page.dev.tsx`, which is a route only when APP_ENV=development at build time
+  (`pageExtensions` in next.config.ts), and it also calls `notFound()` outside development.
+- Part 4: `/book` is an interim "request form not open yet, contact us" page (noindex, not in the sitemap) so the
+  "Book a Home Visit" buttons do not lead to a 404. Part 6 replaces it.
+- Part 4: the pin code check is `POST /api/coverage-check` (same-origin only, strict JSON body, rate-limit hook
+  tier `coverageCheck`). It answers only `{ covered, locality }`. A GET answers 405.
+- Part 4: the contact form needs a mobile number or an email (at least one), stores the message encrypted, and has a
+  honeypot field: a filled honeypot gets the normal "sent" reply but nothing is saved. Rate-limit tier
+  `contactMessage`. Messages are read in the operations panel (Part 7).
+- Part 4: cancellation and rescheduling amounts on public pages are read from settings at request time (never
+  hard-coded) and marked NEEDS CONFIRMATION.
+- Part 4: the 404 page shows the request id; the error page shows Next's error digest as the reference (the server
+  logs the digest with the error; a client error boundary cannot read the request id header).
+- Part 4: end-to-end tests (`npm run test:e2e`, Playwright 1.63.0 + @axe-core/playwright 4.14.1, a new `e2e` CI job)
+  build the app and check every public page at 375 px and 1280 px with axe (WCAG 2.2 AA + best practice), the copy
+  rules (banned words, emoji, template words, gradients, blur), 44 px targets, the services visibility rule, the pin
+  check, the contact form, robots.txt and sitemap.xml. `playwright-core` is pinned to 1.63.0 so axe uses the same
+  version.
 
 ## TODOs
 
@@ -74,7 +99,9 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 10: set `possibleUrgent` from the booking text (Part 2 leaves it false).
 - Part 11: replace the `rateLimit(tier, key)` stub in `src/server/security/rateLimit.ts` with the Redis
   implementation (it is already called on login, signup, reset, verification resend, invitation acceptance and 2FA).
-- Part 4/9: the signup form links to `/privacy`, which does not exist yet (privacy notice text, NEEDS LEGAL REVIEW).
+- Part 9: privacy notice text exists as a NEEDS LEGAL REVIEW placeholder at `/privacy`; bump `PRIVACY_NOTICE_VERSION` when the reviewed text lands.
+- Part 6: replace the interim `/book` page with the request form; restyle the auth forms in `src/components/forms` with the `src/components/ui` fields.
+- Founders: add real, consented photos for the photo slots (docs/PLACEHOLDERS.md).
 - Part 5/9: call `assertFreshTotp` in practitioner verification and charge waiver actions when they are built
   (`can()` already limits both to ADMIN).
 - Part 6: require `emailVerifiedAt` before showing a customer their bookings.
