@@ -420,13 +420,18 @@ model Credential {
   verifiedAt       DateTime?
   verifiedByUserId String?             @db.Uuid
   showToCustomers  Boolean             @default(false)
-  /// Private storage keys. Never returned in DTOs.
+  /// Private storage keys (random names). Never returned in DTOs.
   documentKeys     String[]
+  /// Set by the credential expiry job when expiry is 30 days away or less.
+  expiryWarnedAt   DateTime?
+  /// Set by the credential expiry job once the credential has expired.
+  lapsedAt         DateTime?
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
   practitioner     PractitionerProfile @relation(fields: [practitionerId], references: [id], onDelete: Cascade)
 
   @@index([practitionerId])
+  @@index([expiresAt])
 }
 
 /// At most one non-revoked approval per (practitioner, service): partial unique index in the migration.

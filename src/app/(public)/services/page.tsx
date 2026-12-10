@@ -14,7 +14,7 @@ import { formatRupees } from "@/lib/utils/money";
 import { GUEST } from "@/server/authz/actor";
 import type { PublicServiceDTO } from "@/server/dto/catalog";
 import { listPublicConcerns } from "@/server/repositories/concerns";
-import { listPublicServices } from "@/server/repositories/services";
+import { getPublicServices } from "@/server/repositories/services";
 
 export const metadata: Metadata = {
   title: "Services",
@@ -116,7 +116,7 @@ function feeText(s: PublicServiceDTO): string | null {
 
 async function ServiceList() {
   await connection();
-  const services = await listPublicServices(GUEST);
+  const services = await getPublicServices();
   if (services.length === 0) {
     return (
       <Notice tone="info" title="No services are open for requests right now">

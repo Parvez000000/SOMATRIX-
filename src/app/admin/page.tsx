@@ -28,6 +28,20 @@ async function Home() {
               </Link>
             </li>
           ) : null}
+          {can(actor, "coverage.manage", SYSTEM) ? (
+            <li>
+              <Link className="text-[#3E5849] underline" href="/admin/coverage">
+                Coverage areas (pin codes)
+              </Link>
+            </li>
+          ) : null}
+          {actor.role === "ADMIN" ? (
+            <li>
+              <Link className="text-[#3E5849] underline" href="/admin/practitioners">
+                Practitioners and credentials
+              </Link>
+            </li>
+          ) : null}
           {can(actor, "auditLog.read", SYSTEM) ? (
             <li>
               <Link className="text-[#3E5849] underline" href="/admin/audit">

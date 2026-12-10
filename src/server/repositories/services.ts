@@ -9,7 +9,8 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Actor } from "@/server/authz/actor";
 import { authorize, SYSTEM } from "@/server/authz/can";
-import { db } from "@/server/db";
+import { dateOnlyToDb, istDateString } from "@/lib/utils/time";
+import { db, type Tx } from "@/server/db";
 import type { AdminServiceDTO, PublicServiceDTO } from "@/server/dto/catalog";
 import { NotFoundError, parseInput } from "@/server/errors";
 import { assertServiceAllowed, isExcludedServiceText } from "@/server/services/serviceGuard";
@@ -17,29 +18,45 @@ import { assertServiceAllowed, isExcludedServiceText } from "@/server/services/s
 import { writeAudit } from "./audit";
 
 /**
- * A practitioner who can make a NEEDS_APPROVED_PRACTITIONER service public:
- * active account, identity verified, VERIFIED profile, approval not revoked.
+ * A qualifying practitioner (CLAUDE.md, Part 5): account ACTIVE, practitioner
+ * VERIFIED (so not suspended), identity verified, no required credential that
+ * is expired or unverified, and covers at least one active coverage pin code.
+ * The eligibility rules for assignment (src/server/practitioners/eligibility.ts)
+ * apply the same checks per booking.
  */
-export const eligibleApprovalWhere = {
-  revokedAt: null,
-  practitioner: {
+export function qualifyingPractitionerWhere(now: Date): Prisma.PractitionerProfileWhereInput {
+  const today = dateOnlyToDb(istDateString(now));
+  return {
     status: "VERIFIED",
     identityVerifiedAt: { not: null },
     user: { status: "ACTIVE" },
-  },
-} satisfies Prisma.ServiceApprovalWhereInput;
-
-/** Services that may be shown and requested publicly. */
-export const publicServiceWhere = {
-  isActive: true,
-  OR: [
-    { visibilityRule: "ALWAYS" },
-    {
-      visibilityRule: "NEEDS_APPROVED_PRACTITIONER",
-      approvals: { some: eligibleApprovalWhere },
+    credentials: {
+      none: { isRequired: true, OR: [{ expiresAt: { lt: today } }, { verifiedAt: null }] },
     },
-  ],
-} satisfies Prisma.ServiceWhereInput;
+    coverage: { some: { area: { isActive: true } } },
+  };
+}
+
+/**
+ * The ONE rule for which services the public sees and can request: active,
+ * and either ALWAYS shown or with at least one qualifying practitioner holding
+ * an approval for it that is not revoked. Wet cupping can never match (the
+ * guard runs on every write and again on the result).
+ */
+export function publicServiceWhere(now: Date): Prisma.ServiceWhereInput {
+  return {
+    isActive: true,
+    OR: [
+      { visibilityRule: "ALWAYS" },
+      {
+        visibilityRule: "NEEDS_APPROVED_PRACTITIONER",
+        approvals: {
+          some: { revokedAt: null, practitioner: qualifyingPractitionerWhere(now) },
+        },
+      },
+    ],
+  };
+}
 
 type ServiceRow = Prisma.ServiceGetPayload<object>;
 
@@ -60,13 +77,32 @@ function notExcluded(s: { name: string; slug: string }): boolean {
   return !isExcludedServiceText(s.name) && !isExcludedServiceText(s.slug);
 }
 
-/** Anyone (guest included). */
-export async function listPublicServices(_actor: Actor): Promise<PublicServiceDTO[]> {
+/**
+ * Anyone (guest included). The services page, the booking form and the
+ * representative's service dropdown all use this list.
+ */
+export async function getPublicServices(now: Date = new Date()): Promise<PublicServiceDTO[]> {
   const rows = await db.service.findMany({
-    where: publicServiceWhere,
+    where: publicServiceWhere(now),
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
   return rows.filter(notExcluded).map(toPublic);
+}
+
+/**
+ * Re-check one service at the moment it is used (booking creation, a
+ * representative changing the service). Never trusts a list the client saw.
+ */
+export async function isPublicService(
+  serviceId: string,
+  now: Date = new Date(),
+  client: Pick<Tx, "service"> = db,
+): Promise<boolean> {
+  const row = await client.service.findFirst({
+    where: { id: serviceId, ...publicServiceWhere(now) },
+    select: { name: true, slug: true },
+  });
+  return row !== null && notExcluded(row);
 }
 
 /** ADMIN only. */
@@ -74,7 +110,7 @@ export async function listServicesForAdmin(actor: Actor): Promise<AdminServiceDT
   authorize(actor, "service.manage", SYSTEM);
   const [rows, publicIds] = await Promise.all([
     db.service.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
-    db.service.findMany({ where: publicServiceWhere, select: { id: true } }),
+    db.service.findMany({ where: publicServiceWhere(new Date()), select: { id: true } }),
   ]);
   const listed = new Set(publicIds.map((r) => r.id));
   return rows.map((s) => ({
@@ -188,8 +224,8 @@ export async function updateService(
 
 /**
  * ADMIN only. Activating (publishing) re-runs the guard. A
- * NEEDS_APPROVED_PRACTITIONER service is only listed publicly once an
- * eligible practitioner is approved for it (see publicServiceWhere).
+ * NEEDS_APPROVED_PRACTITIONER service is only listed publicly once a
+ * qualifying practitioner is approved for it (see publicServiceWhere).
  */
 export async function setServiceActive(
   actor: Actor,

@@ -41,3 +41,41 @@ const IST_DATETIME = new Intl.DateTimeFormat("en-IN", {
 export function formatIst(instant: Date): string {
   return IST_DATETIME.format(instant);
 }
+
+/** India has no daylight saving: Asia/Kolkata is always UTC+05:30. */
+const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
+
+/** The UTC instant for a wall-clock minute (0-1440) on a YYYY-MM-DD date in Asia/Kolkata. */
+export function istWallClockToUtc(date: string, minuteOfDay: number): Date {
+  return new Date(dateOnlyToDb(date).getTime() - IST_OFFSET_MS + minuteOfDay * 60_000);
+}
+
+/** Minutes after midnight in Asia/Kolkata for an instant. */
+export function istMinuteOfDay(instant: Date): number {
+  const shifted = new Date(instant.getTime() + IST_OFFSET_MS);
+  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+}
+
+/** Day of week (0 = Sunday) of a YYYY-MM-DD date. */
+export function weekdayOf(date: string): number {
+  return dateOnlyToDb(date).getUTCDay();
+}
+
+/** "09:30" style text for a minute of the day. */
+export function formatMinute(minuteOfDay: number): string {
+  const h = Math.floor(minuteOfDay / 60);
+  const m = minuteOfDay % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** Preferred time slots (Asia/Kolkata wall clock, minutes after midnight). */
+export const TIME_SLOT_MINUTES = {
+  MORNING: { start: 8 * 60, end: 12 * 60 },
+  AFTERNOON: { start: 12 * 60, end: 16 * 60 },
+  EVENING: { start: 16 * 60, end: 20 * 60 },
+} as const;
+
+/** A YYYY-MM-DD date plus n days. */
+export function addDays(date: string, n: number): string {
+  return dbDateToString(new Date(dateOnlyToDb(date).getTime() + n * 86_400_000));
+}

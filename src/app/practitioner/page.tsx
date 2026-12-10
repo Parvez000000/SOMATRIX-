@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Loading, PageShell } from "@/components/PageShell";
@@ -22,6 +23,11 @@ async function Home() {
       <SignedInBar name={session.name} roleLabel={ROLE_LABELS[session.role]} />
       <PageShell title="Your visits">
         <p className="mt-4">Your assigned visits will appear here (Part 8).</p>
+        <p className="mt-4">
+          <Link className="text-[#3E5849] underline" href="/practitioner/profile">
+            Your profile, credentials and availability
+          </Link>
+        </p>
       </PageShell>
     </>
   );

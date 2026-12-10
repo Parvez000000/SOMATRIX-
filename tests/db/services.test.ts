@@ -6,7 +6,7 @@ import { listPublicConcerns } from "@/server/repositories/concerns";
 import { checkCoverage } from "@/server/repositories/coverage";
 import {
   createService,
-  listPublicServices,
+  getPublicServices,
   setServiceActive,
   updateService,
 } from "@/server/repositories/services";
@@ -81,12 +81,10 @@ describe.runIf(dbAvailable)("service repository and the wet cupping guard", () =
   });
 
   it("lists NEEDS_APPROVED_PRACTITIONER services only with an eligible approved practitioner", async () => {
-    const { actor: admin, user: adminUser } = await makeUser("ADMIN");
+    const { user: adminUser } = await makeUser("ADMIN");
     await makeService("physiotherapy-home-visit");
     const chiro = await makeService("chiropractic-care", "NEEDS_APPROVED_PRACTITIONER");
-    expect((await listPublicServices(GUEST)).map((s) => s.slug)).toEqual([
-      "physiotherapy-home-visit",
-    ]);
+    expect((await getPublicServices()).map((s) => s.slug)).toEqual(["physiotherapy-home-visit"]);
 
     const unverified = await makePractitioner({ verified: false });
     await owner.serviceApproval.create({
@@ -96,7 +94,7 @@ describe.runIf(dbAvailable)("service repository and the wet cupping guard", () =
         approvedByUserId: adminUser.id,
       },
     });
-    expect((await listPublicServices(GUEST)).map((s) => s.slug)).not.toContain("chiropractic-care");
+    expect((await getPublicServices()).map((s) => s.slug)).not.toContain("chiropractic-care");
 
     const verified = await makePractitioner();
     const approval = await owner.serviceApproval.create({
@@ -106,15 +104,15 @@ describe.runIf(dbAvailable)("service repository and the wet cupping guard", () =
         approvedByUserId: adminUser.id,
       },
     });
-    expect((await listPublicServices(GUEST)).map((s) => s.slug)).toContain("chiropractic-care");
+    expect((await getPublicServices()).map((s) => s.slug)).toContain("chiropractic-care");
 
     await owner.serviceApproval.update({
       where: { id: approval.id },
       data: { revokedAt: new Date() },
     });
-    expect((await listPublicServices(GUEST)).map((s) => s.slug)).not.toContain("chiropractic-care");
+    expect((await getPublicServices()).map((s) => s.slug)).not.toContain("chiropractic-care");
 
-    const listed = await listPublicServices(admin);
+    const listed = await getPublicServices();
     expect(Object.keys(listed[0]!).sort()).toEqual(
       [
         "defaultDurationMinutes",
@@ -141,11 +139,11 @@ describe.runIf(dbAvailable)("service repository and the wet cupping guard", () =
   it("checks coverage against active pin codes only", async () => {
     await makeCoverage("110001");
     await makeCoverage("110002", false);
-    expect(await checkCoverage(GUEST, "110001")).toEqual({
+    expect(await checkCoverage("110001")).toEqual({
       covered: true,
       locality: "Test locality",
     });
-    expect(await checkCoverage(GUEST, "110002")).toEqual({ covered: false, locality: null });
-    await expect(checkCoverage(GUEST, "011001")).rejects.toThrow(ValidationError);
+    expect(await checkCoverage("110002")).toEqual({ covered: false, locality: null });
+    await expect(checkCoverage("011001")).rejects.toThrow(ValidationError);
   });
 });

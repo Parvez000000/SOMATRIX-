@@ -4,7 +4,7 @@ import { useContext, useId } from "react";
 
 import { FormStateContext } from "./Form";
 
-/** A labelled select. Errors for it show in the form's alert summary. */
+/** A labelled select with its own inline error. */
 export function Select({
   name,
   label,
@@ -17,7 +17,9 @@ export function Select({
   defaultValue?: string;
 }) {
   const id = useId();
-  const echoed = useContext(FormStateContext).values?.[name];
+  const state = useContext(FormStateContext);
+  const echoed = state.values?.[name];
+  const errors = state.fieldErrors?.[name];
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="font-semibold">
@@ -35,6 +37,12 @@ export function Select({
           </option>
         ))}
       </select>
+      {errors?.length ? (
+        <p className="text-[#9B2C2C]">
+          <strong>Error: </strong>
+          {errors.join(" ")}
+        </p>
+      ) : null}
     </div>
   );
 }

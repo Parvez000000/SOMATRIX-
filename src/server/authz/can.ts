@@ -65,6 +65,11 @@ export interface ActionResources {
   "visitNote.write": BookingResource;
   "practitioner.verify": PractitionerResource;
   "practitioner.readCredentialDocs": PractitionerResource;
+  "practitioner.manage": PractitionerResource;
+  "practitioner.readRecord": PractitionerResource;
+  "practitioner.editProfile": PractitionerResource;
+  "practitioner.editAvailability": PractitionerResource;
+  "practitioner.list": SystemResource;
   "service.manage": SystemResource;
   "coverage.manage": SystemResource;
   "settings.manage": SystemResource;
@@ -93,6 +98,11 @@ export const ACTIONS = [
   "visitNote.write",
   "practitioner.verify",
   "practitioner.readCredentialDocs",
+  "practitioner.manage",
+  "practitioner.readRecord",
+  "practitioner.editProfile",
+  "practitioner.editAvailability",
+  "practitioner.list",
   "service.manage",
   "coverage.manage",
   "settings.manage",
@@ -112,6 +122,9 @@ const is =
     roles.includes(actor.role);
 const ops = (actor: UserActor) => OPS.includes(actor.role);
 const adminOnly = is("ADMIN");
+
+const isSelfPractitioner = (actor: UserActor, p: PractitionerResource) =>
+  actor.role === "PRACTITIONER" && p.userId === actor.userId;
 
 const isAssignedPractitioner = (actor: UserActor, b: BookingResource) =>
   actor.role === "PRACTITIONER" &&
@@ -140,8 +153,17 @@ const RULES: { [A in Action]: Rule<A> } = {
   "visitNote.write": (a, b) => isAssignedPractitioner(a, b) && b.visitNotesEnabled === true,
   // Nobody verifies their own practitioner record.
   "practitioner.verify": (a, p) => a.role === "ADMIN" && p.userId !== a.userId,
-  "practitioner.readCredentialDocs": (a, p) =>
-    a.role === "ADMIN" || (a.role === "PRACTITIONER" && p.userId === a.userId),
+  "practitioner.readCredentialDocs": (a, p) => a.role === "ADMIN" || isSelfPractitioner(a, p),
+  // Profile, credentials, approvals, service area and status: ADMIN only.
+  "practitioner.manage": adminOnly,
+  // A practitioner sees their own record only, never another practitioner's.
+  "practitioner.readRecord": (a, p) => a.role === "ADMIN" || isSelfPractitioner(a, p),
+  // Bio and photo. The display name is shown to customers as verified, so it stays ADMIN-only.
+  "practitioner.editProfile": (a, p) => a.role === "ADMIN" || isSelfPractitioner(a, p),
+  // Availability: the practitioner themselves, representatives and admins (audit-logged).
+  "practitioner.editAvailability": (a, p) => ops(a) || isSelfPractitioner(a, p),
+  // Names, status, services, areas and availability, for operations work.
+  "practitioner.list": ops,
   "service.manage": adminOnly,
   "coverage.manage": adminOnly,
   "settings.manage": adminOnly,

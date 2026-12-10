@@ -68,8 +68,17 @@ export async function makeService(
   });
 }
 
+/**
+ * A practitioner profile. By default VERIFIED, identity verified, with display
+ * consent and covering pin 110001 (created if missing), so they qualify once
+ * approved for a service. Pass pinCodes: [] for no service area.
+ */
 export async function makePractitioner(
-  opts: { verified?: boolean; userStatus?: "ACTIVE" | "SUSPENDED" } = {},
+  opts: {
+    verified?: boolean;
+    userStatus?: "ACTIVE" | "SUSPENDED";
+    pinCodes?: string[];
+  } = {},
 ) {
   const { user, actor } = await makeUser("PRACTITIONER", opts.userStatus ?? "ACTIVE");
   const verified = opts.verified ?? true;
@@ -82,6 +91,14 @@ export async function makePractitioner(
       displayConsentAt: new Date(),
     },
   });
+  for (const pinCode of opts.pinCodes ?? ["110001"]) {
+    await owner.coverageArea.upsert({
+      where: { pinCode },
+      create: { pinCode, locality: "Test locality", district: "Test district" },
+      update: {},
+    });
+    await owner.practitionerCoverage.create({ data: { practitionerId: profile.id, pinCode } });
+  }
   return { user, actor, profile };
 }
 

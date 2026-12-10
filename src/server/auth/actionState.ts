@@ -7,8 +7,10 @@ import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
 
-import { NotFoundError, ValidationError } from "@/server/errors";
+import { StorageNotConfiguredError } from "@/lib/providers/storage";
+import { ExcludedServiceError, NotFoundError, ValidationError } from "@/server/errors";
 import { FreshTotpError } from "@/server/repositories/mfa";
+import { AlreadyApprovedError, PractitionerStatusError } from "@/server/repositories/practitioners";
 import { LastAdminError } from "@/server/repositories/staff";
 import type { RequestContext } from "@/server/requestContext";
 import { RateLimitedError } from "@/server/security/rateLimit";
@@ -23,7 +25,14 @@ export function errorToFormState(err: unknown, ctx: RequestContext): FormState {
   if (err instanceof FreshTotpError) {
     return { status: "error", message: err.message, fieldErrors: { totpCode: [err.message] } };
   }
-  if (err instanceof RateLimitedError || err instanceof LastAdminError) {
+  if (
+    err instanceof RateLimitedError ||
+    err instanceof LastAdminError ||
+    err instanceof ExcludedServiceError ||
+    err instanceof AlreadyApprovedError ||
+    err instanceof PractitionerStatusError ||
+    err instanceof StorageNotConfiguredError
+  ) {
     return { status: "error", message: err.message };
   }
   if (err instanceof NotFoundError) return { status: "error", message: "Not found." };

@@ -42,11 +42,12 @@ import type {
   PractitionerPublicDTO,
   StaffBookingDTO,
 } from "@/server/dto/booking";
-import { OutOfCoverageError, parseInput, ValidationError } from "@/server/errors";
+import { parseInput, ValidationError } from "@/server/errors";
 import { CHARGE_RULES_VERSION, PRIVACY_NOTICE_VERSION } from "@/server/policies";
 import { assertServiceAllowed, mentionsExcludedService } from "@/server/services/serviceGuard";
 
 import { writeAudit } from "./audit";
+import { assertCovered } from "./coverage";
 import { publicServiceWhere } from "./services";
 import { loadSettings } from "./settings";
 
@@ -165,15 +166,13 @@ export async function createBookingRequest(
   const guestAccessToken = actor.kind === "guest" ? generateToken() : null;
 
   const created = await db.$transaction(async (tx) => {
-    const area = await tx.coverageArea.findFirst({
-      where: { pinCode: data.pinCode, isActive: true },
-      select: { id: true },
-    });
-    if (!area) throw new OutOfCoverageError();
+    await assertCovered(tx, data.pinCode);
 
+    // Re-check the service now, with the same rule as the public list
+    // (getPublicServices). Never trust the list the client saw.
     if (data.serviceId) {
       const service = await tx.service.findFirst({
-        where: { id: data.serviceId, ...publicServiceWhere },
+        where: { id: data.serviceId, ...publicServiceWhere(now) },
         select: { name: true, slug: true },
       });
       if (!service) throw notOffered("serviceId");
