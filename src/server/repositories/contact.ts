@@ -8,7 +8,8 @@ import "server-only";
 import { z } from "zod";
 
 import { fieldCipher } from "@/lib/security/fieldCipher";
-import { indianMobile, requiredText } from "@/lib/validation/common";
+import { emailAddress, indianMobile } from "@/lib/validation/common";
+import { personName, requiredPlain } from "@/lib/validation/text";
 import type { Actor } from "@/server/authz/actor";
 import { db } from "@/server/db";
 import { parseInput } from "@/server/errors";
@@ -19,19 +20,10 @@ const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === 
 
 export const contactMessageSchema = z
   .strictObject({
-    name: requiredText(80, "Your name"),
+    name: personName(80, "Your name"),
     mobile: z.preprocess(blankToUndefined, indianMobile.optional()),
-    email: z.preprocess(
-      blankToUndefined,
-      z
-        .string()
-        .trim()
-        .max(254)
-        .pipe(z.email({ error: "Enter an email address like name@example.com." }))
-        .transform((v) => v.toLowerCase())
-        .optional(),
-    ),
-    message: requiredText(CONTACT_MESSAGE_MAX, "Your message"),
+    email: z.preprocess(blankToUndefined, emailAddress.optional()),
+    message: requiredPlain(CONTACT_MESSAGE_MAX, "Your message", { multiline: true }),
   })
   .refine((v) => v.mobile !== undefined || v.email !== undefined, {
     error: "Give us a mobile number or an email address so we can reply.",

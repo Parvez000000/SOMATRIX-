@@ -31,6 +31,7 @@ import {
   emailSchema,
   hashNewPassword,
   loginPasswordSchema,
+  nameSchema,
   type NewSession,
   revokeUserSessions,
 } from "./authShared";
@@ -45,11 +46,7 @@ function passwordError(message: string): ValidationError {
 // ------------------------------------------------------------------ signup
 
 export const signupSchema = z.strictObject({
-  name: z
-    .string()
-    .trim()
-    .min(2, { error: "Please enter your name (at least 2 characters)." })
-    .max(80, { error: "Please keep your name under 80 characters." }),
+  name: nameSchema,
   email: emailSchema,
   password: z.string().max(1024),
   mobile: indianMobile,

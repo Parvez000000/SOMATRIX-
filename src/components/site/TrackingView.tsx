@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { safeHref } from "@/lib/security/safeUrl";
 import type { ReactNode } from "react";
 
 import { ButtonLink } from "@/components/ui/Button";
@@ -191,11 +192,14 @@ function AfterVisit({
             A receipt for the amount you paid the practitioner.
           </p>
           <p className="flex flex-wrap gap-x-6 gap-y-2">
-            <Link href={links.receiptHref} className="font-semibold text-sage-700 underline">
+            <Link
+              href={safeHref(links.receiptHref)}
+              className="font-semibold text-sage-700 underline"
+            >
               View and print your receipt
             </Link>
             <a
-              href={links.receiptPdfHref}
+              href={safeHref(links.receiptPdfHref)}
               className="font-semibold text-sage-700 underline"
               download
             >
@@ -224,7 +228,7 @@ function AfterVisit({
             Start a follow-up request with the details of this visit filled in. You can change
             anything before you send it, and our team will call you as before.
           </p>
-          <ButtonLink href={links.followUpHref}>Request a follow-up visit</ButtonLink>
+          <ButtonLink href={safeHref(links.followUpHref)}>Request a follow-up visit</ButtonLink>
         </div>
       ) : null}
     </section>

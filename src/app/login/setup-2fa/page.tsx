@@ -45,11 +45,19 @@ async function Setup() {
   const enrolment = await getOrCreatePendingEnrolment(session);
   if (!enrolment) redirect(homePathFor(session.role));
   // Rendered on the server as an SVG: the secret never goes to a third party.
-  const qrSvg = await QRCode.toString(enrolment.uri, { type: "svg", margin: 1, width: 220 });
+  // Shown as an image (data URL), never as inline markup: an SVG in an <img>
+  // cannot run scripts, so no dangerouslySetInnerHTML is needed (Part 10).
+  const svg = await QRCode.toString(enrolment.uri, { type: "svg", margin: 1, width: 220 });
+  const qrSvg = `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
   const required = session.stage === "MFA_ENROLMENT";
   return (
     <>
-      <EnrolmentPanel done={false} qrSvg={qrSvg} secret={enrolment.secret} required={required} />
+      <EnrolmentPanel
+        done={false}
+        qrDataUrl={qrSvg}
+        secret={enrolment.secret}
+        required={required}
+      />
       {required ? (
         <form action={logoutAction} className="mt-6">
           <button type="submit" className="min-h-11 text-[#3E5849] underline">

@@ -64,7 +64,7 @@ async function sendGuestRequest(page: Page, mobile: string): Promise<string> {
   await page.getByLabel("Preferred date").fill(min!);
   await page.getByLabel(/^Morning/).check();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Your name").fill("E2E Visit Guest");
+  await page.getByLabel("Your name").fill("Test Visit Guest");
   await page.getByLabel("Mobile number").fill(mobile);
   await page.getByLabel("Myself").check();
   await page.getByLabel("60 or above").check();

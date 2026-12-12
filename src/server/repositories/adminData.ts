@@ -8,6 +8,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { sanitizeText } from "@/lib/validation/text";
+
 import type { DataRequestStatus, DataRequestType, PaymentMethod } from "@/generated/prisma/enums";
 import { fieldCipher } from "@/lib/security/fieldCipher";
 import { toCsv } from "@/lib/utils/csv";
@@ -23,11 +25,11 @@ import { assertServiceAllowed } from "@/server/services/serviceGuard";
 import { writeAudit } from "./audit";
 import { fieldError } from "./practitioners";
 
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const clean = (max: number) =>
   z
     .string()
-    .transform((s) => s.replace(CONTROL, "").trim())
+    .max(max * 4)
+    .transform((s) => sanitizeText(s))
     .pipe(z.string().max(max));
 
 // ------------------------------------------------------------------ concerns
@@ -60,7 +62,7 @@ export async function listConcernsForAdmin(actor: Actor): Promise<AdminConcernDT
   }));
 }
 
-const concernSchema = z.strictObject({
+export const concernSchema = z.strictObject({
   concernId: z.uuid().optional(),
   slug: z
     .string()
@@ -143,7 +145,7 @@ export interface CompletedVisitDTO {
   paymentNote: string | null;
 }
 
-const rangeSchema = z.strictObject({
+export const rangeSchema = z.strictObject({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
 });

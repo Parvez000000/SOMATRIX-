@@ -52,7 +52,7 @@ test.describe("pin code check", () => {
   }) => {
     const ok = await request.post("/api/coverage-check", {
       data: { pinCode: "110017" },
-      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin" },
+      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin", "X-Somatrix-Request": "1" },
     });
     expect(ok.status()).toBe(200);
     expect(await ok.json()).toEqual({ covered: true, locality: "E2E test locality" });
@@ -63,9 +63,16 @@ test.describe("pin code check", () => {
     });
     expect(cross.status()).toBe(403);
 
+    // Same origin but without the custom CSRF header (Part 10).
+    const noHeader = await request.post("/api/coverage-check", {
+      data: { pinCode: "110017" },
+      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin" },
+    });
+    expect(noHeader.status()).toBe(403);
+
     const extra = await request.post("/api/coverage-check", {
       data: { pinCode: "110017", admin: true },
-      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin" },
+      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin", "X-Somatrix-Request": "1" },
     });
     expect(extra.status()).toBe(400);
 
@@ -81,7 +88,7 @@ test.describe("contact form", () => {
     await expect(page.getByText("Please check the form")).toBeVisible();
     await expect(page.getByText(/Your name is required/)).toBeVisible();
 
-    await page.getByLabel("Your name").fill("E2E Tester");
+    await page.getByLabel("Your name").fill("Test Tester");
     await page.getByRole("textbox", { name: /^Mobile number \(optional\)/ }).fill("9876543210");
     await page.getByLabel("Your message").fill("Do you visit Saket?");
     await page.getByRole("button", { name: "Send message" }).click();

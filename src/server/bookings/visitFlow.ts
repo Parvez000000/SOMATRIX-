@@ -8,6 +8,8 @@
  */
 import { z } from "zod";
 
+import { sanitizeText } from "@/lib/validation/text";
+
 import type { PaymentMethod, PractitionerIssueKind, VisitOutcome } from "@/generated/prisma/enums";
 import { istWallClockToUtc } from "@/lib/utils/time";
 
@@ -98,11 +100,11 @@ export const SUITABILITY_STATEMENT =
 // ------------------------------------------------------------------ inputs
 
 /** Plain text: control characters removed, trimmed. */
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 export const plainText = (max: number, tooLong: string) =>
   z
     .string()
-    .transform((s) => s.replace(CONTROL, "").trim())
+    .max(max * 4, { error: tooLong })
+    .transform((s) => sanitizeText(s, { multiline: true }))
     .pipe(z.string().max(max, { error: tooLong }));
 
 export const REASON_MAX = 500;
@@ -128,10 +130,18 @@ export const completeVisitSchema = z.strictObject({
     .default(""),
   deliveredServiceId: z.uuid({ error: "Choose the service you provided." }).optional(),
   paymentCollected: z.enum(["yes", "no"], { error: "Say whether a payment was collected." }),
-  amountRupees: z.string().max(20).optional(),
+  amountRupees: z
+    .string()
+    .max(20)
+    .regex(/^[\d,. ]*$/, { error: "Enter the amount in rupees, like 1200." })
+    .optional(),
   method: z.enum(["CASH", "UPI", "OTHER"]).optional(),
   /** India time, from <input type="datetime-local">: YYYY-MM-DDTHH:MM. */
-  collectedAt: z.string().max(20).optional(),
+  collectedAt: z
+    .string()
+    .max(20)
+    .regex(/^[\dT:-]*$/, { error: "Use the date and time picker." })
+    .optional(),
   paymentNote: plainText(PAYMENT_NOTE_MAX, `Keep the note under ${PAYMENT_NOTE_MAX} characters.`)
     .optional()
     .default(""),

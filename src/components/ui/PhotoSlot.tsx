@@ -1,5 +1,6 @@
 import Image from "next/image";
 
+import { safeImageSrc } from "@/lib/security/safeUrl";
 import { cx } from "./cx";
 import { PHOTO_SLOTS, type PhotoSlotDef, type PhotoSlotName } from "./photoSlots";
 
@@ -27,7 +28,8 @@ export function PhotoSlot({
   sizes?: string;
 }) {
   const slot: PhotoSlotDef = PHOTO_SLOTS[name];
-  if (slot.src) {
+  const src = safeImageSrc(slot.src);
+  if (src) {
     return (
       <figure
         className={cx(
@@ -36,7 +38,7 @@ export function PhotoSlot({
           className,
         )}
       >
-        <Image src={slot.src} alt={slot.alt} fill sizes={sizes} className="object-cover" />
+        <Image src={src} alt={slot.alt} fill sizes={sizes} className="object-cover" />
       </figure>
     );
   }

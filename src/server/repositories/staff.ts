@@ -265,7 +265,7 @@ async function otherActiveAdmins(
   return tx.user.count({ where: { role: "ADMIN", status: "ACTIVE", id: { not: excludeUserId } } });
 }
 
-const changeRoleSchema = z.strictObject({
+export const changeRoleSchema = z.strictObject({
   userId: z.uuid(),
   role: staffRole,
   totpCode: z.string().max(20),
@@ -312,7 +312,7 @@ export async function changeUserRole(
   });
 }
 
-const setActiveSchema = z.strictObject({
+export const setActiveSchema = z.strictObject({
   userId: z.uuid(),
   active: z.enum(["true", "false"]).transform((v) => v === "true"),
   totpCode: z.string().max(20),

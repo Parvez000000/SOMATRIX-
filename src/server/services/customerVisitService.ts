@@ -109,9 +109,15 @@ export async function sendAccountDataRequest(
 export const GUEST_NOT_FOUND =
   "We could not find a request with that reference and mobile number. Please check both and try again.";
 
-const guestIdentitySchema = z.strictObject({
-  reference: z.string().max(40),
-  mobile: z.string().max(20),
+export const guestIdentitySchema = z.strictObject({
+  reference: z
+    .string()
+    .max(40)
+    .regex(/^[A-Za-z0-9 \-]*$/, { error: GUEST_NOT_FOUND }),
+  mobile: z
+    .string()
+    .max(20)
+    .regex(/^[0-9 +\-]*$/, { error: GUEST_NOT_FOUND }),
 });
 
 /**

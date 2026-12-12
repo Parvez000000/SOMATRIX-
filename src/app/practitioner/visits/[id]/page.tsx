@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeHref, telHref } from "@/lib/security/safeUrl";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -51,10 +52,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dd>{children ?? <span className="text-muted">Not given</span>}</dd>
     </div>
   );
-}
-
-function telHref(e164: string): string {
-  return `tel:${e164.replace(/[^+\d]/g, "")}`;
 }
 
 function formatMobile(e164: string): string {
@@ -144,7 +141,7 @@ async function Visit({ params }: { params: PageProps<"/practitioner/visits/[id]"
                 </span>
                 <a
                   className="mt-2 inline-flex min-h-11 items-center text-sage-700 underline"
-                  href={d.mapsUrl}
+                  href={safeHref(d.mapsUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

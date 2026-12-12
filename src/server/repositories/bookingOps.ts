@@ -17,6 +17,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { plainText, sanitizeText } from "@/lib/validation/text";
+
 import type { Prisma } from "@/generated/prisma/client";
 import type {
   BookingEventType,
@@ -112,11 +114,11 @@ const ANY_BOOKING: BookingResource = Object.freeze({
 });
 
 /** Plain text: trimmed, control characters removed. */
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const note = (max = NOTE_MAX) =>
   z
     .string()
-    .transform((s) => s.replace(CONTROL, "").trim())
+    .max(max * 4, { error: `Keep the note under ${max} characters.` })
+    .transform((s) => sanitizeText(s, { multiline: true }))
     .pipe(z.string().max(max, { error: `Keep the note under ${max} characters.` }));
 const optionalNote = note().optional().default("");
 
@@ -132,11 +134,11 @@ function decryptNote(enc: string | null, context: string): string | null {
 
 export const QUEUE_FLAGS = ["duplicate", "urgent", "notOffered"] as const;
 
-const queueFilterSchema = z.strictObject({
+export const queueFilterSchema = z.strictObject({
   status: z.enum(STATUSES).optional(),
   serviceId: z.uuid().optional(),
   /** A pin code (6 digits) or part of a locality name. */
-  area: z.string().trim().max(60).optional(),
+  area: plainText(60).optional(),
   flag: z.enum(QUEUE_FLAGS).optional(),
 });
 
@@ -654,14 +656,26 @@ export async function listAssignableServices(actor: Actor, now: Date = new Date(
 const base = { note: optionalNote };
 const windowFields = {
   practitionerId: z.uuid({ error: "Choose a practitioner." }),
-  windowDate: z.string().max(10),
-  windowStart: z.string().max(5),
-  windowEnd: z.string().max(5),
+  windowDate: z
+    .string()
+    .max(10)
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, { error: "Use a valid date." }),
+  windowStart: z
+    .string()
+    .max(5)
+    .regex(/^(\d{2}:\d{2})?$/, { error: "Use a time like 09:30." }),
+  windowEnd: z
+    .string()
+    .max(5)
+    .regex(/^(\d{2}:\d{2})?$/, { error: "Use a time like 09:30." }),
   /** "yes" when staff agreed the visit with the practitioner by phone despite their availability. */
   availabilityOverride: z.enum(["yes"]).optional(),
 };
 const newTimeFields = {
-  newDate: z.string().max(10),
+  newDate: z
+    .string()
+    .max(10)
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, { error: "Use a valid date." }),
   newTimeSlot: z.enum(TIME_SLOTS, { error: "Choose a time of day." }),
 };
 
@@ -685,7 +699,14 @@ export const workflowInputSchema = z.discriminatedUnion("action", [
     confirmed: z.enum(["yes"], { error: "Tick to confirm the customer agreed." }),
     ...base,
   }),
-  z.strictObject({ action: z.literal("SET_FEE"), feeRupees: z.string().max(12), ...base }),
+  z.strictObject({
+    action: z.literal("SET_FEE"),
+    feeRupees: z
+      .string()
+      .max(12)
+      .regex(/^[\d,. ]*$/, { error: "Enter the amount in rupees, like 1200." }),
+    ...base,
+  }),
   z.strictObject({ action: z.literal("MARK_AVAILABILITY_CHECKED"), ...base }),
   z.strictObject({ action: z.literal("ASSIGN"), ...windowFields, ...base }),
   z.strictObject({ action: z.literal("REASSIGN"), ...windowFields, ...base }),
@@ -697,7 +718,11 @@ export const workflowInputSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("CONFIRM"), ...base }),
   z.strictObject({
     action: z.literal("MARK_RESCHEDULED"),
-    newDate: z.string().max(10).optional(),
+    newDate: z
+      .string()
+      .max(10)
+      .regex(/^(\d{4}-\d{2}-\d{2})?$/, { error: "Use a valid date." })
+      .optional(),
     newTimeSlot: z.enum(TIME_SLOTS).optional(),
     ...base,
   }),

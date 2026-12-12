@@ -101,7 +101,7 @@ export async function getMessageDrafts(
   return templatesFor(facts).map((template) => ({ template, text: buildMessage(template, facts) }));
 }
 
-const logSentSchema = z.strictObject({
+export const logSentSchema = z.strictObject({
   bookingId: z.uuid(),
   template: z.enum(MESSAGE_TEMPLATES),
   channel: z.enum(["CALL", "WHATSAPP", "SMS", "OTHER"], { error: "Choose how you sent it." }),

@@ -124,7 +124,9 @@ describe("/practitioner is PRACTITIONER-only on the server (Part 8)", () => {
 
   it("the maps link opens in a new tab without an opener, and nothing is embedded", () => {
     const src = practitionerFiles.map((f) => readFileSync(f, "utf8")).join("\n");
-    expect(src).toMatch(/href=\{d\.mapsUrl\}\s+target="_blank"\s+rel="noopener noreferrer"/);
+    expect(src).toMatch(
+      /href=\{safeHref\(d\.mapsUrl\)\}\s+target="_blank"\s+rel="noopener noreferrer"/,
+    );
     expect(src).not.toMatch(/<iframe|maps\/embed/i);
   });
 });

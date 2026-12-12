@@ -17,6 +17,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { sanitizeText } from "@/lib/validation/text";
+
 import type { Prisma } from "@/generated/prisma/client";
 import type { PractitionerStatus } from "@/generated/prisma/enums";
 import { addDays, dateOnlyToDb, dbDateToString, istDateString } from "@/lib/utils/time";
@@ -57,20 +59,19 @@ export function fieldError(path: string, message: string): ValidationError {
   );
 }
 
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
-
-/** Plain text: trimmed, control characters removed, length-limited. */
-const plainText = (max: number) =>
+/** Plain text, sanitised (see src/lib/validation/text.ts), length-limited. */
+const plainText = (max: number, multiline = false) =>
   z
     .string()
-    .transform((v) => v.replace(CONTROL, "").trim())
+    .max(max * 4, { error: `Please keep this under ${max} characters.` })
+    .transform((v) => sanitizeText(v, { multiline }))
     .pipe(z.string().max(max, { error: `Please keep this under ${max} characters.` }));
 
 const requiredPlain = (max: number, label: string) =>
   plainText(max).pipe(z.string().min(1, { error: `${label} is required.` }));
 
-const optionalPlain = (max: number) =>
-  plainText(max)
+const optionalPlain = (max: number, multiline = false) =>
+  plainText(max, multiline)
     .optional()
     .transform((v) => (v ? v : null));
 
@@ -289,7 +290,7 @@ export async function listPractitionersForAdmin(
 
 // ------------------------------------------------------------------ profile
 
-const createSchema = z.strictObject({
+export const createSchema = z.strictObject({
   userId: z.uuid(),
   displayName: requiredPlain(80, "Display name"),
 });
@@ -327,10 +328,10 @@ export async function createPractitionerProfile(
   });
 }
 
-const adminProfileSchema = z.strictObject({
+export const adminProfileSchema = z.strictObject({
   practitionerId: z.uuid(),
   displayName: requiredPlain(80, "Display name"),
-  bio: optionalPlain(1000),
+  bio: optionalPlain(1000, true),
   displayConsent: checkbox,
 });
 
@@ -396,8 +397,8 @@ export async function updatePractitionerProfile(
   });
 }
 
-const ownProfileSchema = z.strictObject({
-  bio: optionalPlain(1000),
+export const ownProfileSchema = z.strictObject({
+  bio: optionalPlain(1000, true),
   displayConsent: checkbox,
 });
 
@@ -504,14 +505,14 @@ const credentialFields = {
 const datesInOrder = (v: { issuedAt: string | null; expiresAt: string | null }) =>
   v.issuedAt === null || v.expiresAt === null || v.issuedAt <= v.expiresAt;
 
-const addCredentialSchema = z
+export const addCredentialSchema = z
   .strictObject({ practitionerId: z.uuid(), ...credentialFields })
   .refine(datesInOrder, {
     error: "The expiry date must be after the issue date.",
     path: ["expiresAt"],
   });
 
-const updateCredentialSchema = z
+export const updateCredentialSchema = z
   .strictObject({ credentialId: z.uuid(), ...credentialFields })
   .refine(datesInOrder, {
     error: "The expiry date must be after the issue date.",
@@ -652,7 +653,7 @@ export async function updateCredential(
   });
 }
 
-const verifySchema = z.strictObject({ credentialId: z.uuid() });
+export const verifySchema = z.strictObject({ credentialId: z.uuid() });
 
 /**
  * ADMIN only, never their own record. An expired credential cannot be
@@ -767,10 +768,10 @@ export async function openCredentialDocument(
 
 // ------------------------------------------------------------------ service approvals
 
-const approveSchema = z.strictObject({
+export const approveSchema = z.strictObject({
   practitionerId: z.uuid(),
   serviceId: z.uuid({ error: "Choose a service." }),
-  scopeNotes: optionalPlain(500),
+  scopeNotes: optionalPlain(500, true),
 });
 
 export class AlreadyApprovedError extends Error {
@@ -868,7 +869,7 @@ export async function revokeServiceApproval(
 
 const MAX_PINS_PER_ADD = 200;
 
-const addPinsSchema = z.strictObject({
+export const addPinsSchema = z.strictObject({
   practitionerId: z.uuid(),
   pinCodes: z.string().max(MAX_PINS_PER_ADD * 8),
 });
@@ -924,7 +925,7 @@ export async function addPractitionerPinCodes(
   });
 }
 
-const removePinSchema = z.strictObject({
+export const removePinSchema = z.strictObject({
   practitionerId: z.uuid(),
   pinCode: z.string().regex(/^[1-9]\d{5}$/),
 });
@@ -954,7 +955,7 @@ export async function removePractitionerPinCode(
 
 // ------------------------------------------------------------------ status
 
-const statusSchema = z.strictObject({
+export const statusSchema = z.strictObject({
   practitionerId: z.uuid(),
   status: z.enum(["APPLIED", "UNDER_REVIEW", "VERIFIED", "SUSPENDED"]),
   totpCode: z.string().max(20).optional(),

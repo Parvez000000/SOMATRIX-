@@ -37,8 +37,8 @@ export default async function setup(project: TestProject) {
 
   const client = new Client({ connectionString: admin });
   await client.connect();
-  await client.query(`DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`);
-  await client.query(`CREATE DATABASE ${TEST_DB}`);
+  await client.query(`DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`); // sql-constant
+  await client.query(`CREATE DATABASE ${TEST_DB}`); // sql-constant
   await client.end();
 
   const testUrl = new URL(admin);

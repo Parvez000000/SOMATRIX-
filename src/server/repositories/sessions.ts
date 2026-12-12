@@ -130,7 +130,7 @@ export function actorFromSession(s: ResolvedSession | null): Actor {
   return { kind: "user", userId: s.userId, role: s.role, mfa: s.mfaPassed };
 }
 
-const loginSchema = z.strictObject({ email: emailSchema, password: loginPasswordSchema });
+export const loginSchema = z.strictObject({ email: emailSchema, password: loginPasswordSchema });
 
 export type LoginResult = { ok: false } | ({ ok: true } & NewSession);
 

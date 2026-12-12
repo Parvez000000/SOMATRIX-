@@ -1,5 +1,6 @@
 "use client";
 
+import { CSRF_HEADER, CSRF_HEADER_VALUE } from "@/lib/security/sameOrigin";
 import Link from "next/link";
 import { type FormEvent, useId, useState } from "react";
 
@@ -36,7 +37,7 @@ export function PinCheck() {
     try {
       const res = await fetch("/api/coverage-check", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", [CSRF_HEADER]: CSRF_HEADER_VALUE },
         body: JSON.stringify({ pinCode: value }),
       });
       const body = (await res.json().catch(() => ({}))) as {

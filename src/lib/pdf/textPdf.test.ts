@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ATTACK_STRINGS } from "../../../tests/attackCorpus";
 
 import { renderTextPdf, toPdfSafeText, wrapText } from "./textPdf";
 
@@ -49,5 +50,20 @@ describe("text PDF writer", () => {
       renderTextPdf({ title: "t", lines: Array.from({ length: 120 }, () => ({ text: "line" })) }),
     );
     expect(/\/Count (\d+)/.exec(pdf)![1]).toBe("3");
+  });
+});
+
+describe("text PDF writer: Part 10 attack corpus", () => {
+  it.each(ATTACK_STRINGS)("%j stays inside one PDF string and is printable", (attack) => {
+    const pdf = latin1(renderTextPdf({ title: attack, lines: [{ text: attack }] }));
+    // Every text operator is a single, balanced literal string.
+    const strings = [...pdf.matchAll(/\((?:\\.|[^\\()])*\) Tj/g)];
+    const tjCount = (pdf.match(/ Tj ET/g) ?? []).length;
+    expect(strings.length).toBe(tjCount);
+    // Only printable characters inside the content streams (no control bytes from input).
+    for (const m of strings) expect(m[0]).toMatch(/^[\x20-\x7e\u00c0-\u00ff]+$/);
+    // Nothing from the input becomes a PDF action or JavaScript.
+    expect(pdf).not.toMatch(/\/JavaScript|\/JS|\/OpenAction|\/AA|\/Launch|\/URI/);
+    expect(pdf.trimEnd().endsWith("%%EOF")).toBe(true);
   });
 });

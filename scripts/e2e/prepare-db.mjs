@@ -23,8 +23,8 @@ const urls = e2eUrls(admin);
 
 const client = new pg.Client({ connectionString: admin });
 await client.connect();
-await client.query(`DROP DATABASE IF EXISTS ${E2E_DB} WITH (FORCE)`);
-await client.query(`CREATE DATABASE ${E2E_DB}`);
+await client.query(`DROP DATABASE IF EXISTS ${E2E_DB} WITH (FORCE)`); // sql-constant
+await client.query(`CREATE DATABASE ${E2E_DB}`); // sql-constant
 await client.end();
 
 execFileSync(

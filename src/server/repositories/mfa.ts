@@ -32,7 +32,7 @@ import { recordAuthFailure, type ResolvedSession, rotateSession } from "./sessio
 
 const secretContext = (userId: string) => `User.totpSecret:${userId}`;
 
-const codeSchema = z.strictObject({ code: z.string().trim().min(1).max(40) });
+export const codeSchema = z.strictObject({ code: z.string().trim().min(1).max(40) });
 
 /** A fresh TOTP code was missing or wrong for a sensitive action. */
 export class FreshTotpError extends Error {
