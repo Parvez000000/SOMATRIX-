@@ -825,3 +825,6 @@ export async function getBookingForStaff(
 export function isOperations(actor: Actor): boolean {
   return hasRole(actor, OPERATIONS_ROLES);
 }
+
+/** Encryption contexts for booking fields, shared with the operations repository. */
+export { ENC as BOOKING_ENC };

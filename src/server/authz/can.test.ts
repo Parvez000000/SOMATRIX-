@@ -71,6 +71,15 @@ const RESOURCE_KIND: Record<Action, "booking" | "user" | "practitioner" | "syste
   "auditLog.read": "system",
   "user.changeRole": "user",
   "user.deactivate": "user",
+  "booking.setService": "booking",
+  "communication.log": "booking",
+  "changeRequest.read": "system",
+  "staffTask.manage": "system",
+  "charge.read": "system",
+  "concern.manage": "system",
+  "contactMessage.read": "system",
+  "dataRequest.manage": "system",
+  "reconciliation.read": "system",
 };
 
 const OPS: ActorName[] = ["REPRESENTATIVE", "ADMIN"];
@@ -113,6 +122,15 @@ const EXPECTED: Record<Action, { own: ActorName[]; other: ActorName[] }> = {
   "auditLog.read": { own: ADMIN, other: ADMIN },
   "user.changeRole": { own: NONE, other: ADMIN },
   "user.deactivate": { own: NONE, other: ADMIN },
+  "booking.setService": { own: OPS, other: OPS },
+  "communication.log": { own: OPS, other: OPS },
+  "changeRequest.read": { own: OPS, other: OPS },
+  "staffTask.manage": { own: OPS, other: OPS },
+  "charge.read": { own: ADMIN, other: ADMIN },
+  "concern.manage": { own: ADMIN, other: ADMIN },
+  "contactMessage.read": { own: ADMIN, other: ADMIN },
+  "dataRequest.manage": { own: ADMIN, other: ADMIN },
+  "reconciliation.read": { own: ADMIN, other: ADMIN },
 };
 
 const cases = ACTIONS.flatMap((action) =>

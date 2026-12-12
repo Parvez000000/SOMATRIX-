@@ -133,6 +133,10 @@ enum BookingEventType {
   CHARGE_CREATED
   CHARGE_WAIVED
   PAYMENT_RECORDED
+  /// Part 7: a communication with the customer was logged (the note is in CommunicationLog).
+  COMMUNICATION_LOGGED
+  /// Part 7: staff set or changed the service for the request.
+  SERVICE_SET
 }
 
 enum CommChannel {
@@ -599,6 +603,8 @@ model BookingEvent {
   actorRole   ActorRole
   /// Codes and ids only. Never personal data.
   metadata    Json?
+  /// Optional short staff note about this step, encrypted (may mention the customer).
+  noteEnc     String?
   createdAt   DateTime         @default(now())
   booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 

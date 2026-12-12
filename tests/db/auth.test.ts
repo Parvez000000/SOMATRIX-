@@ -384,30 +384,62 @@ describe.runIf(dbAvailable)("authentication", () => {
 
     it("cannot invite a CUSTOMER role", async () => {
       const admin = await makeAccount("ADMIN");
-      const { actor } = await signInWithMfa(admin.email, T0);
+      const { actor, secret } = await signInWithMfa(admin.email, T0);
       await expect(
         inviteStaff(
           actor,
-          { email: "c@example.test", name: "C Person", role: "CUSTOMER" },
+          {
+            email: "c@example.test",
+            name: "C Person",
+            role: "CUSTOMER",
+            totpCode: await totpAt(secret, at(MIN)),
+          },
           ctx,
           T0,
         ),
       ).rejects.toThrow(ValidationError);
     });
 
-    it("is single use, expires after 48 hours, and the role comes from the invitation", async () => {
+    it("needs a fresh 2FA code from the ADMIN (Part 7)", async () => {
       const admin = await makeAccount("ADMIN");
       const { actor } = await signInWithMfa(admin.email, T0);
+      await expect(
+        inviteStaff(
+          actor,
+          { email: "n@example.test", name: "N Person", role: "PRACTITIONER", totpCode: "000000" },
+          ctx,
+          at(MIN),
+        ),
+      ).rejects.toThrow(FreshTotpError);
+      await expect(
+        inviteStaff(
+          actor,
+          { email: "n@example.test", name: "N Person", role: "PRACTITIONER" },
+          ctx,
+          at(MIN),
+        ),
+      ).rejects.toThrow(ValidationError);
+      expect(await owner.invitationToken.count()).toBe(0);
+    });
+
+    it("is single use, expires after 48 hours, and the role comes from the invitation", async () => {
+      const admin = await makeAccount("ADMIN");
+      const { actor, secret } = await signInWithMfa(admin.email, T0);
       await inviteStaff(
         actor,
-        { email: "Rep@Example.test", name: "Ravi Kumar", role: "REPRESENTATIVE" },
+        {
+          email: "Rep@Example.test",
+          name: "Ravi Kumar",
+          role: "REPRESENTATIVE",
+          totpCode: await totpAt(secret, at(MIN)),
+        },
         ctx,
-        T0,
+        at(MIN),
       );
       const token = tokenFromOutbox("/invite");
       const inv = await owner.invitationToken.findFirstOrThrow({});
       expect(inv.tokenHash).toBe(hashToken(token));
-      expect(inv.expiresAt.getTime() - T0.getTime()).toBe(48 * HOUR);
+      expect(inv.expiresAt.getTime() - at(MIN).getTime()).toBe(48 * HOUR);
       expect(await previewInvitation(token, T0)).toMatchObject({ role: "REPRESENTATIVE" });
 
       // A smuggled role is rejected outright.
@@ -427,13 +459,22 @@ describe.runIf(dbAvailable)("authentication", () => {
 
       await inviteStaff(
         actor,
-        { email: "late@example.test", name: "Late Person", role: "PRACTITIONER" },
+        {
+          email: "late@example.test",
+          name: "Late Person",
+          role: "PRACTITIONER",
+          totpCode: await totpAt(secret, at(2 * MIN)),
+        },
         ctx,
-        T0,
+        at(2 * MIN),
       );
       const late = tokenFromOutbox("/invite");
       expect(
-        await acceptInvitation({ token: late, password: "steady river stone" }, ctx, at(48 * HOUR)),
+        await acceptInvitation(
+          { token: late, password: "steady river stone" },
+          ctx,
+          at(2 * MIN + 48 * HOUR),
+        ),
       ).toBe(false);
       expect(await auditActions()).toEqual(
         expect.arrayContaining(["invitation.create", "invitation.accept"]),
@@ -442,28 +483,30 @@ describe.runIf(dbAvailable)("authentication", () => {
 
     it("re-inviting revokes the earlier link", async () => {
       const admin = await makeAccount("ADMIN");
-      const { actor } = await signInWithMfa(admin.email, T0);
-      await inviteStaff(
-        actor,
-        { email: "p@example.test", name: "P Person", role: "PRACTITIONER" },
-        ctx,
-        T0,
-      );
+      const { actor, secret } = await signInWithMfa(admin.email, T0);
+      const invite = async (when: Date) =>
+        inviteStaff(
+          actor,
+          {
+            email: "p@example.test",
+            name: "P Person",
+            role: "PRACTITIONER",
+            totpCode: await totpAt(secret, when),
+          },
+          ctx,
+          when,
+        );
+      await invite(at(MIN));
       const first = tokenFromOutbox("/invite");
-      await inviteStaff(
-        actor,
-        { email: "p@example.test", name: "P Person", role: "PRACTITIONER" },
-        ctx,
-        T0,
-      );
+      await invite(at(2 * MIN));
       expect(
-        await acceptInvitation({ token: first, password: "steady river stone" }, ctx, T0),
+        await acceptInvitation({ token: first, password: "steady river stone" }, ctx, at(2 * MIN)),
       ).toBe(false);
       expect(
         await acceptInvitation(
           { token: tokenFromOutbox("/invite"), password: "steady river stone" },
           ctx,
-          T0,
+          at(2 * MIN),
         ),
       ).toBe(true);
     });

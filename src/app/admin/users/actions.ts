@@ -19,7 +19,7 @@ export async function inviteStaffAction(_prev: FormState, form: FormData): Promi
   try {
     await assertSameOrigin();
     const { actor } = await requireRoleOr404(["ADMIN"]);
-    await inviteStaff(actor, formToObject(form, ["email", "name", "role"]), ctx);
+    await inviteStaff(actor, formToObject(form, ["email", "name", "role", "totpCode"]), ctx);
     revalidatePath("/admin/users");
     return {
       status: "ok",

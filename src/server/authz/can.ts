@@ -77,6 +77,15 @@ export interface ActionResources {
   "auditLog.read": SystemResource;
   "user.changeRole": UserResource;
   "user.deactivate": UserResource;
+  "booking.setService": BookingResource;
+  "communication.log": BookingResource;
+  "changeRequest.read": SystemResource;
+  "staffTask.manage": SystemResource;
+  "charge.read": SystemResource;
+  "concern.manage": SystemResource;
+  "contactMessage.read": SystemResource;
+  "dataRequest.manage": SystemResource;
+  "reconciliation.read": SystemResource;
 }
 
 export type Action = keyof ActionResources;
@@ -110,6 +119,15 @@ export const ACTIONS = [
   "auditLog.read",
   "user.changeRole",
   "user.deactivate",
+  "booking.setService",
+  "communication.log",
+  "changeRequest.read",
+  "staffTask.manage",
+  "charge.read",
+  "concern.manage",
+  "contactMessage.read",
+  "dataRequest.manage",
+  "reconciliation.read",
 ] as const satisfies readonly Action[];
 
 const OPS: readonly Role[] = ["REPRESENTATIVE", "ADMIN"];
@@ -173,6 +191,18 @@ const RULES: { [A in Action]: Rule<A> } = {
   // An ADMIN cannot change their own role or deactivate themselves; another ADMIN must.
   "user.changeRole": (a, u) => a.role === "ADMIN" && u.userId !== a.userId,
   "user.deactivate": (a, u) => a.role === "ADMIN" && u.userId !== a.userId,
+  // Part 7 operations panel.
+  "booking.setService": ops,
+  "communication.log": ops,
+  "changeRequest.read": ops,
+  // Practitioner issues inbox.
+  "staffTask.manage": ops,
+  // Pending charges, reconciliation, concerns, contact messages and data requests: ADMIN only.
+  "charge.read": adminOnly,
+  "concern.manage": adminOnly,
+  "contactMessage.read": adminOnly,
+  "dataRequest.manage": adminOnly,
+  "reconciliation.read": adminOnly,
 };
 
 /** True when the actor may perform the action on the resource. Deny by default. */

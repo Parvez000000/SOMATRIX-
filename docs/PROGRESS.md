@@ -8,7 +8,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 4: Design system and public site
 - [x] Part 5: Services, coverage areas, practitioner records
 - [x] Part 6: Booking request and tracking
-- [ ] Part 7: Operations panel
+- [x] Part 7: Operations panel
 - [ ] Part 8: Practitioner portal and visit completion
 - [ ] Part 9: Receipts, feedback, follow-up, privacy rights
 - [ ] Part 10: Input safety
@@ -129,6 +129,28 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   redirect would leave the filled-in form in Next's in-memory page cache).
 - Part 6: the account and staff `SignedInBar` is now a `<header>` landmark (axe "region" rule).
 
+- Part 7: plan approved by Gursimar on 2026-12-12. Design in docs/OPERATIONS.md.
+- Part 7: `/admin` is ADMIN-only everywhere (the proxy gate too); representatives work in `/ops`. Contact
+  messages and data requests are in `/admin`, as the Part 7 spec lists them (Part 4's note said `/ops`).
+- Part 7: an unavailable practitioner (or one with no availability set) can be assigned only after ticking
+  "agreed with the practitioner by phone", which is audit-logged.
+- Part 7: the address and the mobile number are revealed by separate buttons, each press audit-logged
+  (`booking.view_address`, `booking.view_mobile`); opening a request writes `booking.view_details`.
+- Part 7: changing the fee, service, practitioner or window clears the customer's acceptance. The fee and
+  window can be changed only before confirmation (after that, reassign or reschedule).
+- Part 7: arrival window is 30 minutes to 4 hours on one India-time day, in the future, within 60 days.
+- Part 7: a staff reschedule clears the practitioner, window and acceptance. A staff cancellation records
+  `cancelledBy = SOMATRIX` even when the reason is "customer asked" and never creates a charge: charges come only
+  from a customer's change request (customers can only request changes).
+- Part 7: a charge's amount is read from settings when the change request is applied (the customer saw the
+  amount from settings when they asked; the two differ only if an ADMIN changed settings in between).
+- Part 7: a customer's rescheduling request made before Availability checked only updates the preferred time
+  (there is no status to change). A request can be applied until the visit starts, then only rejected.
+- Part 7: inviting staff and saving settings now need a fresh 2FA code, like role changes and deactivation.
+- Part 7: the charge waiver reason is stored as plain text (it is not in the brief's encryption list); the form
+  asks for no health details.
+- Part 7: new BookingEventType values COMMUNICATION_LOGGED and SERVICE_SET, and BookingEvent.noteEnc.
+
 ## TODOs
 
 - Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
@@ -137,8 +159,6 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Founders to provide NEXT_PUBLIC_SUPPORT_PHONE and NEXT_PUBLIC_SUPPORT_EMAIL (listed in docs/PLACEHOLDERS.md).
 - Part 2: a job to re-encrypt rows still on a retired key (key rotation step 3 in docs/DATABASE.md).
 - Part 2: add a CI check for schema drift (`prisma migrate diff` against a shadow database).
-- Part 7: booking status transition table and guards (moved from Part 6, which only creates REQUEST_RECEIVED).
-- Part 7: show and apply customers' ChangeRequests; create the CustomerCharge from `statusAtRequest`.
 - Part 11: implement `verifyBotCheck` (Turnstile) in `src/lib/providers/botCheck.ts` and render the widget on
   `/book` (the booking service already calls it and the form already accepts `botCheckToken`).
 - Part 11: replace the `rateLimit(tier, key)` stub in `src/server/security/rateLimit.ts` with the Redis
@@ -146,14 +166,14 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 9: privacy notice text exists as a NEEDS LEGAL REVIEW placeholder at `/privacy`; bump `PRIVACY_NOTICE_VERSION` when the reviewed text lands.
 - Restyle the auth forms in `src/components/forms` and the account `PageShell` with the `src/components/ui` design (not done in Part 6).
 - Founders: add real, consented photos for the photo slots (docs/PLACEHOLDERS.md).
-- Part 9: call `assertFreshTotp` in the charge waiver action when it is built (practitioner verification does since
-  Part 5).
-- Part 7: the representative's service dropdown must use `getPublicServices()` (the booking form does since Part 6).
-- Part 7: assigning a practitioner must call the eligibility rules again inside the assignment transaction
-  (`src/server/practitioners/eligibility.ts`), not trust the list shown.
 - Part 7/8: show practitioner photos to customers only through an authorized, logged route (today only the
   practitioner and ADMIN can open them).
 - Part 12: schedule `POST /api/cron/credential-expiry` daily; delete replaced photos and documents from storage
   (old objects are kept, private, when a photo is replaced).
 - Part 12: add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
+- Part 8: practitioners start and complete visits through the same transition table (`START_VISIT`,
+  `COMPLETE_VISIT` in `src/server/bookings/transitions.ts`) and raise issues as StaffTasks.
+- Part 9: marking a charge as collected; customers creating data requests.
+- Part 7 follow-up: a success message disappears when its step leaves the "Next steps" list after the page
+  refreshes; the status line and history show the result.
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".

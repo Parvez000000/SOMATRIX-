@@ -47,6 +47,13 @@ async function Users() {
             <Field name="name" label="Full name" autoComplete="off" />
             <Field name="email" label="Email address" type="email" autoComplete="off" />
             <Select name="role" label="Role" options={STAFF_ROLE_OPTIONS} />
+            <Field
+              name="totpCode"
+              label="Your 6-digit code"
+              helper="From your authenticator app. Inviting staff needs a fresh code."
+              autoComplete="one-time-code"
+              inputMode="numeric"
+            />
           </Form>
         </section>
 

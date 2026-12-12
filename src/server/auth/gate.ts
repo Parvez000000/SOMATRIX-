@@ -18,7 +18,7 @@ export interface GateRule {
 }
 
 export const GATE_RULES: readonly GateRule[] = [
-  { prefix: "/admin", roles: ["ADMIN", "REPRESENTATIVE"], hidden: true },
+  { prefix: "/admin", roles: ["ADMIN"], hidden: true },
   { prefix: "/ops", roles: ["ADMIN", "REPRESENTATIVE"], hidden: true },
   { prefix: "/practitioner", roles: ["PRACTITIONER"], hidden: false },
   { prefix: "/account", roles: ["CUSTOMER"], hidden: false },

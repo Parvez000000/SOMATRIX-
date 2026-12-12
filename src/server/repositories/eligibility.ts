@@ -20,7 +20,7 @@ import {
 } from "@/lib/utils/time";
 import type { Actor } from "@/server/authz/actor";
 import { authorizeOr404 } from "@/server/authz/can";
-import { db } from "@/server/db";
+import { db, type Tx } from "@/server/db";
 import type { EligibilityDTO } from "@/server/dto/practitioner";
 import { NotFoundError } from "@/server/errors";
 import {
@@ -30,7 +30,7 @@ import {
 } from "@/server/practitioners/eligibility";
 import { isExcludedServiceText } from "@/server/services/serviceGuard";
 
-import { loadSettings } from "./settings";
+import { resolveSettings, SETTING_KEYS } from "@/server/settings/definitions";
 
 export const BUSY_STATUSES: readonly BookingStatus[] = [
   "PRACTITIONER_ASSIGNED",
@@ -52,53 +52,94 @@ function visitWindow(b: {
   return { start: istWallClockToUtc(date, slot.start), end: istWallClockToUtc(date, slot.end) };
 }
 
+const bookingSelect = {
+  id: true,
+  userId: true,
+  assignedPractitioner: { select: { userId: true } },
+  requestedServiceId: true,
+  finalServiceId: true,
+  pinCode: true,
+  arrivalWindowStart: true,
+  arrivalWindowEnd: true,
+  preferredDate: true,
+  preferredTimeSlot: true,
+  practitionerShareConsentAt: true,
+} as const;
+
+type Client = Pick<Tx, "booking" | "service" | "practitionerProfile" | "setting">;
+
 /**
  * Every practitioner with `eligible` and the reasons they are not. Eligible
- * practitioners come first.
+ * practitioners come first. `proposedWindow` checks a window that is not
+ * saved yet (the assignment form).
  */
 export async function getEligiblePractitioners(
   actor: Actor,
   bookingId: unknown,
   now: Date = new Date(),
+  proposedWindow?: { start: Date; end: Date },
 ): Promise<EligibilityDTO[]> {
   const id = z.uuid().safeParse(bookingId);
   if (!id.success) throw new NotFoundError();
-  const booking = await db.booking.findUnique({
-    where: { id: id.data },
-    select: {
-      id: true,
-      userId: true,
-      assignedPractitioner: { select: { userId: true } },
-      requestedServiceId: true,
-      finalServiceId: true,
-      pinCode: true,
-      arrivalWindowStart: true,
-      arrivalWindowEnd: true,
-      preferredDate: true,
-      preferredTimeSlot: true,
-      practitionerShareConsentAt: true,
-    },
-  });
+  const booking = await db.booking.findUnique({ where: { id: id.data }, select: bookingSelect });
   if (!booking) throw new NotFoundError();
   authorizeOr404(actor, "booking.assign", {
     type: "booking",
     customerUserId: booking.userId,
     assignedPractitionerUserId: booking.assignedPractitioner?.userId ?? null,
   });
+  return evaluate(db, booking.id, now, proposedWindow ?? null, null);
+}
+
+/**
+ * Internal: eligibility of ONE practitioner for a booking and window, read
+ * inside the caller's transaction (after it has locked the booking and the
+ * practitioner). The assignment action calls this instead of trusting the
+ * list it showed. Callers must have authorized `booking.assign`.
+ */
+export async function eligibilityInTransaction(
+  tx: Tx,
+  bookingId: string,
+  practitionerId: string,
+  window: { start: Date; end: Date },
+  now: Date,
+): Promise<EligibilityDTO | null> {
+  const [one] = await evaluate(tx, bookingId, now, window, practitionerId);
+  return one ?? null;
+}
+
+async function evaluate(
+  client: Client,
+  bookingId: string,
+  now: Date,
+  proposedWindow: { start: Date; end: Date } | null,
+  onlyPractitionerId: string | null,
+): Promise<EligibilityDTO[]> {
+  const booking = await client.booking.findUnique({
+    where: { id: bookingId },
+    select: bookingSelect,
+  });
+  if (!booking) throw new NotFoundError();
 
   const serviceId = booking.finalServiceId ?? booking.requestedServiceId;
   const service = serviceId
-    ? await db.service.findUnique({ where: { id: serviceId }, select: { name: true, slug: true } })
+    ? await client.service.findUnique({
+        where: { id: serviceId },
+        select: { name: true, slug: true },
+      })
     : null;
-  const window = visitWindow(booking);
-  const settings = await loadSettings();
+  const window = proposedWindow ?? visitWindow(booking);
+  const settings = resolveSettings(
+    await client.setting.findMany({ where: { key: { in: SETTING_KEYS } } }),
+  );
 
   // Busy windows: other visits within a day either side of this one.
   const dayMs = 86_400_000;
   const from = new Date(window.start.getTime() - dayMs);
   const to = new Date(window.end.getTime() + dayMs);
   const [profiles, busy] = await Promise.all([
-    db.practitionerProfile.findMany({
+    client.practitionerProfile.findMany({
+      where: onlyPractitionerId ? { id: onlyPractitionerId } : undefined,
       orderBy: { displayName: "asc" },
       take: 1000,
       select: {
@@ -122,10 +163,10 @@ export async function getEligiblePractitioners(
         },
       },
     }),
-    db.booking.findMany({
+    client.booking.findMany({
       where: {
         id: { not: booking.id },
-        assignedPractitionerId: { not: null },
+        assignedPractitionerId: onlyPractitionerId ?? { not: null },
         status: { in: [...BUSY_STATUSES] },
         OR: [
           { arrivalWindowStart: { lt: to }, arrivalWindowEnd: { gt: from } },

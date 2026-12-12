@@ -21,6 +21,7 @@ import type { Role, UserStatus } from "@/generated/prisma/enums";
 import { sendEmailSafely } from "@/lib/providers/email";
 import { generateToken, hashToken } from "@/lib/security/tokens";
 import { invitationEmail } from "@/server/auth/emails";
+import { addDays, istWallClockToUtc } from "@/lib/utils/time";
 import { TOKEN_TTL_MS } from "@/server/auth/policy";
 import { type Actor, GUEST } from "@/server/authz/actor";
 import { authorize, SYSTEM } from "@/server/authz/can";
@@ -68,8 +69,9 @@ export const inviteSchema = z.strictObject({
 });
 
 /**
- * ADMIN only. Creates (or refreshes) an INVITED account and emails a
- * single-use link. Earlier unused links for the same email stop working.
+ * ADMIN only, with a fresh 2FA code (Part 7). Creates (or refreshes) an
+ * INVITED account and emails a single-use link. Earlier unused links for the
+ * same email stop working.
  */
 export async function inviteStaff(
   actor: Actor,
@@ -78,7 +80,11 @@ export async function inviteStaff(
   now: Date = new Date(),
 ): Promise<{ invitationId: string }> {
   authorize(actor, "user.invite", SYSTEM);
-  const data = parseInput(inviteSchema, input);
+  const { totpCode, ...data } = parseInput(
+    inviteSchema.extend({ totpCode: z.string().max(20) }),
+    input,
+  );
+  await assertFreshTotp(actor, totpCode, ctx, now);
   const token = generateToken();
 
   const invitationId = await db.$transaction(async (tx) => {
@@ -387,13 +393,63 @@ export interface AuditEntryDTO {
   requestId: string | null;
 }
 
-/** ADMIN only. Most recent entries first. */
+export const auditFilterSchema = z.strictObject({
+  /** Exact action, or a prefix ending in "." such as "booking." */
+  action: z
+    .string()
+    .trim()
+    .max(60)
+    .regex(/^[a-zA-Z_.]*$/)
+    .optional(),
+  actorRole: z
+    .enum(["GUEST", "CUSTOMER", "PRACTITIONER", "REPRESENTATIVE", "ADMIN", "SYSTEM"])
+    .optional(),
+  targetType: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[A-Za-z]*$/)
+    .optional(),
+  targetId: z.uuid().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+});
+
+/** Query-string values to audit filters, dropping anything that does not validate. */
+export function parseAuditFilters(
+  raw: Record<string, string | string[] | undefined>,
+): z.output<typeof auditFilterSchema> {
+  const out: Record<string, string> = {};
+  for (const key of Object.keys(auditFilterSchema.shape)) {
+    const v = raw[key];
+    const s = Array.isArray(v) ? v[0] : v;
+    if (!s) continue;
+    const one = auditFilterSchema.safeParse({ [key]: s });
+    if (one.success) Object.assign(out, one.data);
+  }
+  return out;
+}
+
+/** ADMIN only. Most recent entries first, with optional filters (Part 7). */
 export async function listAuditLog(
   actor: Actor,
-  opts: { take?: number } = {},
+  opts: { take?: number; filters?: unknown } = {},
 ): Promise<AuditEntryDTO[]> {
   authorize(actor, "auditLog.read", SYSTEM);
+  const f = parseInput(auditFilterSchema, opts.filters ?? {});
+  const where: Prisma.AuditLogWhereInput = {};
+  if (f.action) where.action = f.action.endsWith(".") ? { startsWith: f.action } : f.action;
+  if (f.actorRole) where.actorRole = f.actorRole;
+  if (f.targetType) where.targetType = f.targetType;
+  if (f.targetId) where.targetId = f.targetId;
+  if (f.from || f.to) {
+    where.createdAt = {
+      ...(f.from ? { gte: istWallClockToUtc(f.from, 0) } : {}),
+      ...(f.to ? { lt: istWallClockToUtc(addDays(f.to, 1), 0) } : {}),
+    };
+  }
   const rows = await db.auditLog.findMany({
+    where,
     orderBy: { createdAt: "desc" },
     take: Math.min(Math.max(opts.take ?? 100, 1), 500),
   });
