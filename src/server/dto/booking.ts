@@ -111,7 +111,9 @@ export interface PractitionerBookingSummaryDTO {
   preferredDate: string;
   arrivalWindowStart: Date | null;
   arrivalWindowEnd: Date | null;
-  /** Present only inside the visibility window. */
+  /** True when the customer's details can be opened now (inside the visibility window). */
+  detailsAvailable: boolean;
+  /** Present only inside the visibility window, and only on the one-visit view (audit-logged). */
   visitDetails: PractitionerVisitDetailsDTO | null;
 }
 
@@ -128,6 +130,8 @@ export interface PractitionerVisitDetailsDTO {
   concernText: string | null;
   existingCondition: string | null;
   accessibilityNeeds: string | null;
+  /** A maps search link for the address, built on the server (no embed). */
+  mapsUrl: string;
 }
 
 /** Representatives and admins. Every read of this is audit-logged. */

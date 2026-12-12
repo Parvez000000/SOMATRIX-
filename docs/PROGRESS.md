@@ -9,7 +9,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 5: Services, coverage areas, practitioner records
 - [x] Part 6: Booking request and tracking
 - [x] Part 7: Operations panel
-- [ ] Part 8: Practitioner portal and visit completion
+- [x] Part 8: Practitioner portal and visit completion
 - [ ] Part 9: Receipts, feedback, follow-up, privacy rights
 - [ ] Part 10: Input safety
 - [ ] Part 11: API hardening
@@ -151,6 +151,23 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   asks for no health details.
 - Part 7: new BookingEventType values COMMUNICATION_LOGGED and SERVICE_SET, and BookingEvent.noteEnc.
 
+- Part 8: design in docs/PRACTITIONER_PORTAL.md. Plan posted 2026-12-12; Gursimar chose the completion limit on a
+  card: a started visit can be completed until 24 h after the window ends (setting `completeVisitHoursAfter`).
+- Part 8: new settings `startVisitMinutesBefore` (60), `startVisitHoursAfter` (2), `completeVisitHoursAfter` (24),
+  editable on /admin/settings.
+- Part 8: customer details still appear only from Confirmed (Part 2 decision), so an assigned but unconfirmed visit
+  shows a summary only.
+- Part 8: the visits list shows summaries only; details are opened one visit at a time (each opening audit-logged).
+- Part 8: starting re-checks that the practitioner is still approved for the booked service. A suspended or no
+  longer verified practitioner sees no visits (operations take over).
+- Part 8: "Open in maps" is a Google Maps search link (sent to Google only when the practitioner taps it).
+- Part 8: the outcome reason is encrypted (it may mention health); the no-payment reason and the payment reference
+  are short plain text and the form asks for no health or card details.
+- Part 8: VisitPayment.method and collectedAt became optional, with a CHECK constraint; StaffTask.issueKind and
+  Booking.deliveredServiceId / visitOutcomeNoteEnc added (migration `20261212120000_practitioner_portal`).
+- Part 8: notFound() inside a streamed page answers HTTP 200 with the not-found page (Next streaming); the e2e test
+  checks the page content. No customer data is ever rendered.
+
 ## TODOs
 
 - Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
@@ -171,8 +188,8 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 12: schedule `POST /api/cron/credential-expiry` daily; delete replaced photos and documents from storage
   (old objects are kept, private, when a photo is replaced).
 - Part 12: add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
-- Part 8: practitioners start and complete visits through the same transition table (`START_VISIT`,
-  `COMPLETE_VISIT` in `src/server/bookings/transitions.ts`) and raise issues as StaffTasks.
+- Part 9+: an ADMIN way to complete or correct a visit the practitioner could not record in time (today it is
+  handled by hand from the practitioner's issue).
 - Part 9: marking a charge as collected; customers creating data requests.
 - Part 7 follow-up: a success message disappears when its step leaves the "Next steps" list after the page
   refreshes; the status line and history show the result.

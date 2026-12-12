@@ -201,6 +201,15 @@ export function guardFailures(action: WorkflowAction, f: GuardFacts): GuardCode[
       if (!f.arrivalWindowStart || !f.arrivalWindowEnd) out.push("NO_WINDOW");
       if (!acceptanceValid(f)) out.push("NO_ACCEPTANCE");
       break;
+    case "START_VISIT":
+      // Part 8. Time limits and the practitioner checks are in visitFlow.ts and visits.ts.
+      if (!f.assignedPractitionerId) out.push("NO_PRACTITIONER");
+      if (!f.practitionerShareConsentAt) out.push("NO_SHARING_CONSENT");
+      if (!f.arrivalWindowStart || !f.arrivalWindowEnd) out.push("NO_WINDOW");
+      break;
+    case "COMPLETE_VISIT":
+      if (!f.assignedPractitionerId) out.push("NO_PRACTITIONER");
+      break;
     default:
       break;
   }

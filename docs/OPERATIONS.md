@@ -37,7 +37,7 @@ booking row, checks the table and guards, and writes a BookingEvent. Optional sh
 | Reschedule                                                                    | Availability checked, Practitioner assigned, Confirmed | Rescheduled                   |
 | Propose new time                                                              | Rescheduled                                            | Availability checked          |
 | Cancel (reason code)                                                          | any non-final status                                   | Cancelled                     |
-| Start / complete visit (Part 8)                                               | Confirmed / Visit in progress                          | Visit in progress / Completed |
+| Start / complete visit (Part 8, see docs/PRACTITIONER_PORTAL.md)              | Confirmed / Visit in progress                          | Visit in progress / Completed |
 
 Steps without a status change: log a communication (encrypted CommunicationLog), set the service (from the
 publicly listed services), record sharing consent (ConsentRecord, source CALL), set the quoted fee (integer

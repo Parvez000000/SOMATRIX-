@@ -7,7 +7,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import type { StaffTaskType } from "@/generated/prisma/enums";
+import type { PractitionerIssueKind, StaffTaskType } from "@/generated/prisma/enums";
 import { fieldCipher } from "@/lib/security/fieldCipher";
 import { formatReferenceCode, parseReferenceCode } from "@/lib/utils/referenceCode";
 import { type Actor, OPERATIONS_ROLES, requireRole } from "@/server/authz/actor";
@@ -32,6 +32,8 @@ export const TASK_TYPE_LABELS: Readonly<Record<StaffTaskType, string>> = Object.
 export interface StaffTaskDTO {
   id: string;
   type: StaffTaskType;
+  /** Set when a practitioner raised it from the portal (Part 8). */
+  issueKind: PractitionerIssueKind | null;
   bookingId: string | null;
   bookingReference: string | null;
   note: string | null;
@@ -57,6 +59,7 @@ export async function listOpenStaffTasks(actor: Actor): Promise<StaffTaskDTO[]> 
   return rows.map((t) => ({
     id: t.id,
     type: t.type,
+    issueKind: t.issueKind,
     bookingId: t.bookingId,
     bookingReference: t.booking ? formatReferenceCode(t.booking.referenceCode) : null,
     note: t.noteEnc ? fieldCipher.decryptOptional(t.noteEnc, NOTE_CONTEXT) : null,

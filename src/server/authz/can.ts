@@ -63,6 +63,9 @@ export interface ActionResources {
   "visit.complete": BookingResource;
   "visit.recordPayment": BookingResource;
   "visitNote.write": BookingResource;
+  "visitNote.readOwn": BookingResource;
+  "visitNote.readAdmin": BookingResource;
+  "visit.raiseIssue": BookingResource;
   "practitioner.verify": PractitionerResource;
   "practitioner.readCredentialDocs": PractitionerResource;
   "practitioner.manage": PractitionerResource;
@@ -105,6 +108,9 @@ export const ACTIONS = [
   "visit.complete",
   "visit.recordPayment",
   "visitNote.write",
+  "visitNote.readOwn",
+  "visitNote.readAdmin",
+  "visit.raiseIssue",
   "practitioner.verify",
   "practitioner.readCredentialDocs",
   "practitioner.manage",
@@ -169,6 +175,12 @@ const RULES: { [A in Action]: Rule<A> } = {
   "visit.complete": isAssignedPractitioner,
   "visit.recordPayment": isAssignedPractitioner,
   "visitNote.write": (a, b) => isAssignedPractitioner(a, b) && b.visitNotesEnabled === true,
+  // Part 8: the author reads their own notes (the repository filters by author); an ADMIN reads
+  // all of them, audit-logged. Nobody does when VISIT_NOTES_ENABLED is off.
+  "visitNote.readOwn": (a, b) => isAssignedPractitioner(a, b) && b.visitNotesEnabled === true,
+  "visitNote.readAdmin": (a, b) => a.role === "ADMIN" && b.visitNotesEnabled === true,
+  // Part 8: "Raise an issue" on a visit creates a StaffTask; it never changes the status.
+  "visit.raiseIssue": isAssignedPractitioner,
   // Nobody verifies their own practitioner record.
   "practitioner.verify": (a, p) => a.role === "ADMIN" && p.userId !== a.userId,
   "practitioner.readCredentialDocs": (a, p) => a.role === "ADMIN" || isSelfPractitioner(a, p),

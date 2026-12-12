@@ -53,6 +53,7 @@ import {
 } from "@/server/bookings/charges";
 import { mentionsServiceNotOffered, mentionsUrgentKeyword } from "@/server/bookings/flags";
 import type { BookingRequest, ChangeRequestInput } from "@/server/bookings/requestSchema";
+import { mapsSearchUrl } from "@/server/bookings/visitFlow";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { CHARGE_RULES_VERSION, PRIVACY_NOTICE_VERSION } from "@/server/policies";
 import { assertServiceAllowed } from "@/server/services/serviceGuard";
@@ -688,7 +689,7 @@ export async function listBookingsForCustomer(actor: Actor): Promise<BookingSumm
 
 // ------------------------------------------------------------------ practitioners
 
-async function verifiedPractitionerIdFor(actor: Actor): Promise<string> {
+export async function verifiedPractitionerIdFor(actor: Actor): Promise<string> {
   requireRole(actor, ["PRACTITIONER"]);
   const profile = await db.practitionerProfile.findFirst({
     where: { userId: actor.userId, status: "VERIFIED", user: { status: "ACTIVE" } },
@@ -703,11 +704,13 @@ async function toPractitionerDTO(
   b: BookingRow,
   settings: Awaited<ReturnType<typeof loadSettings>>,
   now: Date,
+  withDetails: boolean,
 ): Promise<PractitionerBookingSummaryDTO | null> {
   const access = practitionerAccess(b, settings, now);
   if (access === "NONE" || !can(actor, "booking.read.assigned", bookingResource(b, access))) {
     return null;
   }
+  const detailsAvailable = can(actor, "customerContact.read", bookingResource(b, access));
   const summary: PractitionerBookingSummaryDTO = {
     id: b.id,
     reference: formatReferenceCode(b.referenceCode),
@@ -716,9 +719,10 @@ async function toPractitionerDTO(
     preferredDate: dbDateToString(b.preferredDate),
     arrivalWindowStart: b.arrivalWindowStart,
     arrivalWindowEnd: b.arrivalWindowEnd,
+    detailsAvailable,
     visitDetails: null,
   };
-  if (!can(actor, "customerContact.read", bookingResource(b, access))) return summary;
+  if (!withDetails || !detailsAvailable) return summary;
 
   await writeAudit(db, actor, {
     action: "booking.view_contact",
@@ -726,11 +730,12 @@ async function toPractitionerDTO(
     targetId: b.id,
     metadata: { audience: "PRACTITIONER" },
   });
+  const addressLine = fieldCipher.decrypt(b.addressLineEnc, ENC.addressLine);
   summary.visitDetails = {
     patientName: b.patientName ?? b.contactName,
     patientAgeBand: b.patientAgeBand,
     contactMobileE164: b.contactMobileE164,
-    addressLine: fieldCipher.decrypt(b.addressLineEnc, ENC.addressLine),
+    addressLine,
     landmark: fieldCipher.decryptOptional(b.landmarkEnc, ENC.landmark),
     locality: b.locality,
     pinCode: b.pinCode,
@@ -745,6 +750,7 @@ async function toPractitionerDTO(
       b.accessibilityNeedsEnc,
       ENC.accessibilityNeeds,
     ),
+    mapsUrl: mapsSearchUrl({ addressLine, locality: b.locality, pinCode: b.pinCode }),
   };
   return summary;
 }
@@ -771,10 +777,14 @@ export async function getBookingForPractitioner(
     include: bookingInclude,
   });
   if (!b) return null;
-  return toPractitionerDTO(actor, b, await loadSettings(), now);
+  return toPractitionerDTO(actor, b, await loadSettings(), now, true);
 }
 
-/** PRACTITIONER only. Their assigned bookings, newest arrival window first. */
+/**
+ * PRACTITIONER only. Their assigned bookings, newest arrival window first.
+ * Summaries only (service, date, window, status): customer details are
+ * opened one visit at a time, and each opening is audit-logged.
+ */
 export async function listBookingsForPractitioner(
   actor: Actor,
   now: Date = new Date(),
@@ -789,7 +799,7 @@ export async function listBookingsForPractitioner(
   const settings = await loadSettings();
   const out: PractitionerBookingSummaryDTO[] = [];
   for (const b of rows) {
-    const dto = await toPractitionerDTO(actor, b, settings, now);
+    const dto = await toPractitionerDTO(actor, b, settings, now, false);
     if (dto) out.push(dto);
   }
   return out;

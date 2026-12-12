@@ -23,6 +23,7 @@ import {
 import { handleChangeRequest } from "@/server/repositories/changeRequests";
 import { logMessageSent } from "@/server/repositories/opsMessages";
 import { createStaffTask, markStaffTaskDone } from "@/server/repositories/staffTasks";
+import { type AdminVisitNoteDTO, listVisitNotesForAdmin } from "@/server/repositories/visits";
 
 const OPS = ["REPRESENTATIVE", "ADMIN"] as const;
 
@@ -148,4 +149,31 @@ export async function markStaffTaskDoneAction(
     revalidatePath("/ops/issues");
     return "Marked as done.";
   });
+}
+
+export interface VisitNotesState {
+  status: "idle" | "ok" | "error";
+  message?: string;
+  requestId?: string;
+  notes?: AdminVisitNoteDTO[];
+}
+
+/**
+ * ADMIN only, and only when VISIT_NOTES_ENABLED is on. Each press is a POST
+ * that writes `booking.view_visit_notes` to the audit log.
+ */
+export async function revealVisitNotesAction(
+  _prev: VisitNotesState,
+  form: FormData,
+): Promise<VisitNotesState> {
+  const ctx = await getRequestContext();
+  try {
+    await assertSameOrigin();
+    const { actor } = await requireRoleOr404(["ADMIN"]);
+    const notes = await listVisitNotesForAdmin(actor, formToObject(form, ["bookingId"]), ctx);
+    return { status: "ok", notes };
+  } catch (err) {
+    const s = errorToFormState(err, ctx);
+    return { status: "error", message: s.message, requestId: s.requestId };
+  }
 }

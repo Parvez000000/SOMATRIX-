@@ -57,6 +57,9 @@ const RESOURCE_KIND: Record<Action, "booking" | "user" | "practitioner" | "syste
   "visit.complete": "booking",
   "visit.recordPayment": "booking",
   "visitNote.write": "booking",
+  "visitNote.readOwn": "booking",
+  "visitNote.readAdmin": "booking",
+  "visit.raiseIssue": "booking",
   "practitioner.verify": "practitioner",
   "practitioner.readCredentialDocs": "practitioner",
   "practitioner.manage": "practitioner",
@@ -105,6 +108,9 @@ const EXPECTED: Record<Action, { own: ActorName[]; other: ActorName[] }> = {
   "visit.complete": { own: ["PRACTITIONER"], other: NONE },
   "visit.recordPayment": { own: ["PRACTITIONER"], other: NONE },
   "visitNote.write": { own: ["PRACTITIONER"], other: NONE },
+  "visitNote.readOwn": { own: ["PRACTITIONER"], other: NONE },
+  "visitNote.readAdmin": { own: ADMIN, other: ADMIN },
+  "visit.raiseIssue": { own: ["PRACTITIONER"], other: NONE },
   "practitioner.verify": { own: NONE, other: ADMIN },
   "practitioner.readCredentialDocs": { own: ["PRACTITIONER", "ADMIN"], other: ADMIN },
   "practitioner.manage": { own: ADMIN, other: ADMIN },
@@ -220,6 +226,11 @@ describe("policy details", () => {
     expect(can(practitioner, "visitNote.write", { ...booking, visitNotesEnabled: false })).toBe(
       false,
     );
+    const admin: Actor = { kind: "user", userId: ME, role: "ADMIN", mfa: true };
+    for (const action of ["visitNote.readOwn", "visitNote.readAdmin"] as const) {
+      expect(can(practitioner, action, { ...booking, visitNotesEnabled: false })).toBe(false);
+      expect(can(admin, action, { ...booking, visitNotesEnabled: false })).toBe(false);
+    }
   });
 
   it("a guest booking (no customer) is nobody's own", () => {
