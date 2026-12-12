@@ -27,7 +27,13 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
-  use: { baseURL, trace: "off" },
+  use: {
+    baseURL,
+    trace: "off",
+    // Optional: point at an already-installed Chromium when `npx playwright install`
+    // cannot download one (for example a sandbox without access to the browser CDN).
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined },
+  },
   projects: [
     {
       name: "phone-375",
