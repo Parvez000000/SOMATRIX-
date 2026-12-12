@@ -11,7 +11,7 @@ import { cookies } from "next/headers";
 import { env } from "@/lib/env";
 import { createTrackingGrant } from "@/lib/security/trackingGrant";
 
-export const TRACKING_COOKIE_NAME = "__Host-somatrix_track";
+const TRACKING_COOKIE_NAME = "__Host-somatrix_track";
 
 export async function setTrackingGrantCookie(bookingId: string): Promise<void> {
   const { value, expiresAt } = createTrackingGrant(env.SESSION_SECRET, bookingId);

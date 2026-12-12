@@ -1,0 +1,15 @@
+// knip: finds unused files, dependencies and exports. Run with `npm run check:unused`
+// (CI runs it too). Every ignore below is a real use knip cannot see; say why.
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "entry": [
+    // Built only when APP_ENV=development (pageExtensions in next.config.ts).
+    "src/app/**/page.dev.tsx",
+  ],
+  "ignoreBinaries": [
+    // System tools, not npm packages: PostgreSQL client (DB tests, e2e setup)
+    // and the optional gitleaks scanner (scripts/secret-scan.mjs).
+    "psql",
+    "gitleaks",
+  ],
+}

@@ -43,7 +43,6 @@ import {
   GUARD_MESSAGES,
   type GuardFacts,
   guardFailures,
-  isFinal,
   RESCHEDULABLE,
   type StatusAction,
   type WorkflowAction,
@@ -67,7 +66,7 @@ import { eligibilityInTransaction } from "./eligibility";
 import { fieldError } from "./practitioners";
 import { publicServiceWhere } from "./services";
 
-export const EVENT_NOTE_CONTEXT = "BookingEvent.note";
+const EVENT_NOTE_CONTEXT = "BookingEvent.note";
 /** Part 8: the practitioner's outcome reason (shared with src/server/repositories/visits.ts). */
 export const OUTCOME_NOTE_CONTEXT = "Booking.visitOutcomeNote";
 export const COMM_NOTE_CONTEXT = "CommunicationLog.note";
@@ -132,7 +131,7 @@ function decryptNote(enc: string | null, context: string): string | null {
 
 // ------------------------------------------------------------------ queue
 
-export const QUEUE_FLAGS = ["duplicate", "urgent", "notOffered"] as const;
+const QUEUE_FLAGS = ["duplicate", "urgent", "notOffered"] as const;
 
 export const queueFilterSchema = z.strictObject({
   status: z.enum(STATUSES).optional(),
@@ -256,7 +255,7 @@ export async function listRequestQueue(
 
 // ------------------------------------------------------------------ one request
 
-export interface StaffEventDTO {
+interface StaffEventDTO {
   type: BookingEventType;
   fromStatus: BookingStatus | null;
   toStatus: BookingStatus | null;
@@ -266,7 +265,7 @@ export interface StaffEventDTO {
   at: Date;
 }
 
-export interface StaffCommunicationDTO {
+interface StaffCommunicationDTO {
   channel: CommChannel;
   direction: CommDirection;
   note: string | null;
@@ -562,8 +561,6 @@ export async function getBookingDetailForStaff(
   };
 }
 
-export type ContactField = "address" | "mobile";
-
 export type RevealedContactDTO =
   | {
       field: "address";
@@ -733,8 +730,6 @@ export const workflowInputSchema = z.discriminatedUnion("action", [
     ...base,
   }),
 ]);
-
-export type WorkflowInput = z.output<typeof workflowInputSchema>;
 
 /** Which policy action each workflow step needs. */
 const POLICY_FOR: Record<WorkflowAction, Action> = {
@@ -1321,9 +1316,4 @@ export async function rescheduleLocked(
       { metadata },
     );
   }
-}
-
-/** Is a status final? Re-exported for the panel. */
-export function isFinalStatus(s: BookingStatus): boolean {
-  return isFinal(s);
 }

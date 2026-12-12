@@ -29,7 +29,7 @@ export interface StoredObject {
   contentType: string;
 }
 
-export interface SignedGetOptions {
+interface SignedGetOptions {
   expiresInSeconds: number;
   contentType: string;
   /** "inline" for images, "attachment" for PDFs. */
@@ -46,7 +46,7 @@ export interface StorageProvider {
   get(key: string): Promise<StoredObject | null>;
 }
 
-export class StorageError extends Error {
+class StorageError extends Error {
   constructor(what: string) {
     super(`Storage request failed (${what})`);
     this.name = "StorageError";

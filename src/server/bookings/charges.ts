@@ -23,7 +23,7 @@ const RANK: Record<BookingStatus, number> = {
 };
 
 /** A customer may ask to cancel or reschedule only before the visit starts. */
-export const CHANGEABLE_STATUSES: readonly BookingStatus[] = [
+const CHANGEABLE_STATUSES: readonly BookingStatus[] = [
   "REQUEST_RECEIVED",
   "AWAITING_CUSTOMER_CALL",
   "AVAILABILITY_CHECKED",

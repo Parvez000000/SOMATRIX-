@@ -31,7 +31,7 @@ export const API_BODY_LIMIT = 4 * 1024;
 /** Largest server action body for ordinary forms. */
 export const FORM_BODY_LIMIT = 256 * 1024 + 16 * 1024;
 /** Pages whose forms upload a file (credential documents and photos, up to 5 MB). */
-export const UPLOAD_PATH_PREFIXES = ["/admin/practitioners", "/practitioner/profile"] as const;
+const UPLOAD_PATH_PREFIXES = ["/admin/practitioners", "/practitioner/profile"] as const;
 /** Matches experimental.serverActions.bodySizeLimit in next.config.ts. */
 export const UPLOAD_BODY_LIMIT = 6 * 1024 * 1024;
 
@@ -53,7 +53,7 @@ export interface RequestFacts {
   isServerAction: boolean;
 }
 
-export function bodyLimitFor(pathname: string): number {
+function bodyLimitFor(pathname: string): number {
   if (pathname === "/api" || pathname.startsWith("/api/")) return API_BODY_LIMIT;
   const path = pathname.toLowerCase();
   if (UPLOAD_PATH_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {

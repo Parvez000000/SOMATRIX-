@@ -27,7 +27,7 @@ export interface CredentialDTO {
   documentCount: number;
 }
 
-export interface ServiceApprovalDTO {
+interface ServiceApprovalDTO {
   id: string;
   serviceId: string;
   serviceName: string;
@@ -36,7 +36,7 @@ export interface ServiceApprovalDTO {
   revokedAt: Date | null;
 }
 
-export interface WeeklyRuleDTO {
+interface WeeklyRuleDTO {
   id: string;
   weekday: number;
   startMinute: number;
@@ -45,7 +45,7 @@ export interface WeeklyRuleDTO {
   validUntil: string | null;
 }
 
-export interface AvailabilityExceptionDTO {
+interface AvailabilityExceptionDTO {
   id: string;
   date: string;
   kind: AvailabilityExceptionKind;

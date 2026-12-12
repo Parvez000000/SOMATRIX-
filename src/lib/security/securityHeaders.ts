@@ -6,7 +6,7 @@
  */
 
 /** The only third-party host the browser may load from: Cloudflare Turnstile. */
-export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 /**
  * React's streaming runtime writes one fixed inline script into prerendered
@@ -16,7 +16,7 @@ export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
  * end-to-end CSP test (tests/e2e/securityHeaders.spec.ts) fails and prints
  * the new hash.
  */
-export const REACT_SHELL_SCRIPT_HASHES = ["'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs='"];
+const REACT_SHELL_SCRIPT_HASHES = ["'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs='"];
 
 export interface CspOptions {
   nonce: string;
@@ -70,7 +70,7 @@ export function newNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export const PERMISSIONS_POLICY = [
+const PERMISSIONS_POLICY = [
   "camera=()",
   "microphone=()",
   "geolocation=()",

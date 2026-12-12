@@ -21,8 +21,8 @@ import { sanitizeText } from "@/lib/validation/text";
 
 export const MAX_BYTES = 256 * 1024;
 export const MAX_ROWS = 2000;
-export const MAX_TEXT = 80;
-export const HEADER = ["pin_code", "locality", "city_or_district"] as const;
+const MAX_TEXT = 80;
+const HEADER = ["pin_code", "locality", "city_or_district"] as const;
 
 const PIN = /^[1-9]\d{5}$/;
 // Control characters (tabs and newlines are not allowed inside a value either), C1 controls,
@@ -46,7 +46,7 @@ export interface ParsedCoverage {
 }
 
 /** Make a cell inert for spreadsheets. Returns the text and whether it changed. */
-export function neutraliseFormula(value: string): { text: string; changed: boolean } {
+function neutraliseFormula(value: string): { text: string; changed: boolean } {
   return looksLikeFormula(value) ? { text: `'${value}`, changed: true } : { text: value, changed: false };
 }
 

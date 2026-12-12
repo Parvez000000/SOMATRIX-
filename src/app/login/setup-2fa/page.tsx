@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import QRCode from "qrcode";
 import { Suspense } from "react";
+import { renderSVG } from "uqr";
 
 import { logoutAction } from "@/app/_actions/auth";
 import { Loading, PageShell } from "@/components/PageShell";
@@ -47,7 +47,7 @@ async function Setup() {
   // Rendered on the server as an SVG: the secret never goes to a third party.
   // Shown as an image (data URL), never as inline markup: an SVG in an <img>
   // cannot run scripts, so no dangerouslySetInnerHTML is needed (Part 10).
-  const svg = await QRCode.toString(enrolment.uri, { type: "svg", margin: 1, width: 220 });
+  const svg = renderSVG(enrolment.uri, { ecc: "M", border: 1 });
   const qrSvg = `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
   const required = session.stage === "MFA_ENROLMENT";
   return (

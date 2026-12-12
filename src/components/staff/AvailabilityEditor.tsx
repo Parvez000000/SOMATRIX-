@@ -14,7 +14,7 @@ import { Select } from "@/components/forms/Select";
 import { formatMinute } from "@/lib/utils/time";
 import type { AvailabilityDTO } from "@/server/dto/practitioner";
 
-export const WEEKDAYS = [
+const WEEKDAYS = [
   "Sunday",
   "Monday",
   "Tuesday",

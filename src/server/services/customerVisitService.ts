@@ -106,7 +106,7 @@ export async function sendAccountDataRequest(
   await insertDataRequest(actor, { userId: actor.userId }, data, meta.now ?? new Date());
 }
 
-export const GUEST_NOT_FOUND =
+const GUEST_NOT_FOUND =
   "We could not find a request with that reference and mobile number. Please check both and try again.";
 
 export const guestIdentitySchema = z.strictObject({

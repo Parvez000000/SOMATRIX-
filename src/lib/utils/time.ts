@@ -1,5 +1,5 @@
 /** Times are stored in UTC and shown in Asia/Kolkata. */
-export const APP_TIME_ZONE = "Asia/Kolkata";
+const APP_TIME_ZONE = "Asia/Kolkata";
 
 const dateFmt = new Intl.DateTimeFormat("en-CA", {
   timeZone: APP_TIME_ZONE,

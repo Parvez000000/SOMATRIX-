@@ -17,7 +17,7 @@ export function totpUri(secret: string, accountLabel: string, issuer: string): s
 }
 
 /** Normalises what a person typed: digits only. */
-export function normaliseTotpInput(code: string): string {
+function normaliseTotpInput(code: string): string {
   return code.replace(/[\s-]/g, "");
 }
 

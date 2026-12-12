@@ -32,7 +32,7 @@ import { isExcludedServiceText } from "@/server/services/serviceGuard";
 
 import { resolveSettings, SETTING_KEYS } from "@/server/settings/definitions";
 
-export const BUSY_STATUSES: readonly BookingStatus[] = [
+const BUSY_STATUSES: readonly BookingStatus[] = [
   "PRACTITIONER_ASSIGNED",
   "CONFIRMED",
   "VISIT_IN_PROGRESS",

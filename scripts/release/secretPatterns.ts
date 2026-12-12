@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 export const TURNSTILE_TEST_KEY = /^[123]x0{20,}[A-Z]{2}$/;
 
 /** Common shapes of real credentials, for scanning code and the browser bundle. */
-export const SECRET_PATTERNS: readonly { name: string; re: RegExp }[] = [
+const SECRET_PATTERNS: readonly { name: string; re: RegExp }[] = [
   {
     name: "database or Redis URL with a password",
     re: /\b(?:postgres(?:ql)?|redis|rediss|mysql|mongodb(?:\+srv)?):\/\/[^\s:@/"'`]+:[^\s@/"'`]+@[^\s/"'`]+/g,
@@ -29,7 +29,7 @@ const DUMMY_HOSTS =
 const DUMMY_PASSWORDS = /:(?:PASSWORD|password|pass|secret|postgres|x+|\*+|\$\{[^}]+\}|<[^>]+>)@/;
 
 /** True when a pattern match is an obvious example (example.com, localhost, "PASSWORD"). */
-export function isDummyMatch(match: string): boolean {
+function isDummyMatch(match: string): boolean {
   return DUMMY_HOSTS.test(match) || DUMMY_PASSWORDS.test(match);
 }
 
@@ -65,7 +65,7 @@ export function fingerprint(value: string): string {
 }
 
 /** Shannon entropy in bits per character. */
-export function entropy(value: string): number {
+function entropy(value: string): number {
   const counts = new Map<string, number>();
   for (const ch of value) counts.set(ch, (counts.get(ch) ?? 0) + 1);
   let bits = 0;

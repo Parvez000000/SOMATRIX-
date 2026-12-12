@@ -15,7 +15,7 @@ import type { EnvSource } from "./loadEnv";
 import { fingerprint, secretLikeValue, TURNSTILE_TEST_KEY, urlPassword } from "./secretPatterns";
 
 /** In .env.example but not read by src/lib/env.ts, on purpose. */
-export const EXTRA_DOCUMENTED_NAMES = [
+const EXTRA_DOCUMENTED_NAMES = [
   "MIGRATION_DATABASE_URL", // prisma.config.ts only
   "SECRET_FINGERPRINTS_OTHER_ENVS", // read by check:env only
   "TEST_REDIS_URL",
@@ -23,7 +23,7 @@ export const EXTRA_DOCUMENTED_NAMES = [
 ] as const;
 
 /** NEXT_PUBLIC_ names that look like a key but are public by design. */
-export const PUBLIC_BY_DESIGN = ["NEXT_PUBLIC_TURNSTILE_SITE_KEY"] as const;
+const PUBLIC_BY_DESIGN = ["NEXT_PUBLIC_TURNSTILE_SITE_KEY"] as const;
 
 const SECRET_NAME_WORDS =
   /SECRET|PASSWORD|PASSWD|TOKEN|PRIVATE|CREDENTIAL|API_?KEY|ACCESS_?KEY|PEPPER|DATABASE|DB_URL|DSN|REDIS|SESSION|CRON|ENCRYPTION|SIGNING/;

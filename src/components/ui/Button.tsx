@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon, type IconName } from "./Icon";
 
-export type ButtonVariant = "primary" | "secondary" | "quiet";
+type ButtonVariant = "primary" | "secondary" | "quiet";
 
 const BASE =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-6 py-2.5 font-bold leading-tight transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-70";
@@ -19,7 +19,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
     "min-h-11 px-1 font-semibold text-sage-700 underline decoration-1 underline-offset-4 hover:decoration-2",
 };
 
-export function buttonClasses(variant: ButtonVariant = "primary", className?: string): string {
+function buttonClasses(variant: ButtonVariant = "primary", className?: string): string {
   return cx(
     variant === "quiet" ? "inline-flex items-center gap-2" : BASE,
     VARIANTS[variant],

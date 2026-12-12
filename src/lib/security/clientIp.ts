@@ -6,7 +6,7 @@
  */
 import { isIP } from "node:net";
 
-export type TrustedIpHeader =
+type TrustedIpHeader =
   | "none"
   | "x-forwarded-for"
   | "x-real-ip"

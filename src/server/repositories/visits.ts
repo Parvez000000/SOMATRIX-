@@ -54,14 +54,14 @@ import { addEvent, lockBooking, moveStatus, OUTCOME_NOTE_CONTEXT } from "./booki
 import { getBookingForPractitioner, verifiedPractitionerIdFor } from "./bookings";
 import { loadSettings } from "./settings";
 
-export const VISIT_NOTE_CONTEXT = "VisitNote.content";
+const VISIT_NOTE_CONTEXT = "VisitNote.content";
 const ISSUE_NOTE_CONTEXT = "StaffTask.note";
 /** A practitioner may have at most this many open issues on one visit. */
-export const MAX_OPEN_ISSUES_PER_VISIT = 5;
+const MAX_OPEN_ISSUES_PER_VISIT = 5;
 
 // ------------------------------------------------------------------ DTOs
 
-export interface VisitActionWindowDTO {
+interface VisitActionWindowDTO {
   /** True when the action can be done right now. */
   allowed: boolean;
   opensAt: Date;
@@ -70,7 +70,7 @@ export interface VisitActionWindowDTO {
   reason: string | null;
 }
 
-export interface VisitPaymentDTO {
+interface VisitPaymentDTO {
   collected: boolean;
   amountPaise: number;
   method: PaymentMethod | null;
@@ -79,7 +79,7 @@ export interface VisitPaymentDTO {
   noPaymentReason: string | null;
 }
 
-export interface VisitNoteDTO {
+interface VisitNoteDTO {
   id: string;
   content: string;
   createdAt: Date;

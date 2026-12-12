@@ -20,8 +20,6 @@ import { join } from "node:path";
 import { env } from "@/lib/env";
 import { assertSafeEmailHeaders } from "@/lib/security/emailHeaders";
 
-export { assertSafeEmailHeaders, UnsafeEmailError } from "@/lib/security/emailHeaders";
-
 export interface EmailMessage {
   to: string;
   subject: string;
@@ -29,11 +27,11 @@ export interface EmailMessage {
   text: string;
 }
 
-export interface EmailProvider {
+interface EmailProvider {
   send(message: EmailMessage): Promise<void>;
 }
 
-export class EmailDeliveryError extends Error {
+class EmailDeliveryError extends Error {
   constructor(status: number | string) {
     super(`Email delivery failed (${status})`);
     this.name = "EmailDeliveryError";
@@ -85,7 +83,7 @@ const devOutboxProvider: EmailProvider = {
 
 let provider: EmailProvider | null = null;
 
-export function emailProvider(): EmailProvider {
+function emailProvider(): EmailProvider {
   if (provider) return provider;
   if (env.NODE_ENV === "test") provider = memoryProvider;
   else if (env.EMAIL_API_KEY && env.EMAIL_FROM) {

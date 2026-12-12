@@ -38,7 +38,7 @@ function createClient(): PrismaClient {
 }
 
 /** A Prisma log target is a component name such as "query" or "engine"; never print anything else. */
-export function safeTarget(target: unknown): string {
+function safeTarget(target: unknown): string {
   return typeof target === "string" && /^[\w.:-]{1,40}$/.test(target) ? target : "unknown";
 }
 
@@ -46,5 +46,4 @@ export const db: PrismaClient = globalForPrisma.somatrixPrisma ?? createClient()
 
 if (env.APP_ENV === "development") globalForPrisma.somatrixPrisma = db;
 
-export type Db = PrismaClient;
 export type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];

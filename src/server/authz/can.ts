@@ -29,13 +29,13 @@ export interface BookingResource {
 }
 
 /** Another (or the same) user account. */
-export interface UserResource {
+interface UserResource {
   type: "user";
   userId: string;
 }
 
 /** A practitioner, by their User id. */
-export interface PractitionerResource {
+interface PractitionerResource {
   type: "practitioner";
   userId: string;
 }

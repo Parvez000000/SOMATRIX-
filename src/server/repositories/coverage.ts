@@ -122,7 +122,7 @@ function fieldError(path: string, message: string): ValidationError {
   );
 }
 
-export const addSchema = z.strictObject({
+const addSchema = z.strictObject({
   pinCode: z.string().max(12),
   locality: z.string().max(200),
   district: z.string().max(200),
@@ -159,7 +159,7 @@ export async function addCoverageArea(actor: Actor, input: unknown): Promise<Cov
   };
 }
 
-export const setActiveSchema = z.strictObject({
+const setActiveSchema = z.strictObject({
   id: z.uuid(),
   active: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
@@ -195,7 +195,7 @@ export interface CoverageImportPreviewDTO {
   canImport: boolean;
 }
 
-export const csvSchema = z.string().max(300_000);
+const csvSchema = z.string().max(300_000);
 
 async function planImport(csv: string): Promise<CoverageImportPreviewDTO> {
   const parsed = parseCoverageCsv(csv);
@@ -283,17 +283,4 @@ export async function importCoverageCsv(
     });
   });
   return { counts: plan.counts };
-}
-
-/** For pickers (practitioner service area). ADMIN only. Active pin codes. */
-export async function listActiveCoverageForAdmin(
-  actor: Actor,
-): Promise<{ pinCode: string; locality: string }[]> {
-  authorize(actor, "coverage.manage", SYSTEM);
-  return db.coverageArea.findMany({
-    where: { isActive: true },
-    orderBy: { pinCode: "asc" },
-    select: { pinCode: true, locality: true },
-    take: 5000,
-  });
 }

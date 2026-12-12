@@ -15,7 +15,7 @@ import "server-only";
 
 import { env } from "@/lib/env";
 
-export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 /** The forms that use the check. Sent to Turnstile as the widget's `action`. */
 export type BotCheckAction = "booking" | "contact" | "signup" | "track" | "login";
@@ -46,11 +46,6 @@ export function acceptSiteverify(
   // action, so these two checks apply outside development only.
   if (!expected.strict) return true;
   return reply.hostname === expected.hostname && reply.action === expected.action;
-}
-
-/** True when the bot check is switched on (a secret key is configured). */
-export function botCheckEnabled(): boolean {
-  return Boolean(env.TURNSTILE_SECRET_KEY);
 }
 
 export async function verifyBotCheck(

@@ -4,10 +4,10 @@
  */
 import { addDays, istDateString, istWallClockToUtc } from "@/lib/utils/time";
 
-export const WINDOW_MIN_MINUTES = 30;
-export const WINDOW_MAX_MINUTES = 4 * 60;
+const WINDOW_MIN_MINUTES = 30;
+const WINDOW_MAX_MINUTES = 4 * 60;
 /** Requests (and new preferred dates) may be for today up to this many days ahead. */
-export const MAX_DAYS_AHEAD = 60;
+const MAX_DAYS_AHEAD = 60;
 
 export type WindowResult =
   | { ok: true; start: Date; end: Date }

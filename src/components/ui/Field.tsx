@@ -57,7 +57,7 @@ export function Field({ id, label, helper, error, optional, className, children 
   );
 }
 
-export function FieldError({ id, messages }: { id: string; messages: string[] }) {
+function FieldError({ id, messages }: { id: string; messages: string[] }) {
   return (
     <p id={id} className="flex items-start gap-2 text-error">
       <Icon name="error" className="mt-1 size-5 shrink-0" />

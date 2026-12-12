@@ -145,7 +145,7 @@ export interface CompletedVisitDTO {
   paymentNote: string | null;
 }
 
-export const rangeSchema = z.strictObject({
+const rangeSchema = z.strictObject({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
 });

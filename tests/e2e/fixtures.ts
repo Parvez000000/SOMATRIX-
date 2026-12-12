@@ -16,7 +16,7 @@ import { type BrowserContext, test as base } from "@playwright/test";
 
 export * from "@playwright/test";
 
-export const DUMMY_TURNSTILE_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
+const DUMMY_TURNSTILE_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 export function testIp(): string {

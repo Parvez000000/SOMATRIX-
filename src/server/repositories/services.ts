@@ -26,7 +26,7 @@ import { writeAudit } from "./audit";
  * The eligibility rules for assignment (src/server/practitioners/eligibility.ts)
  * apply the same checks per booking.
  */
-export function qualifyingPractitionerWhere(now: Date): Prisma.PractitionerProfileWhereInput {
+function qualifyingPractitionerWhere(now: Date): Prisma.PractitionerProfileWhereInput {
   const today = dateOnlyToDb(istDateString(now));
   return {
     status: "VERIFIED",
@@ -155,7 +155,7 @@ export const createServiceSchema = z.strictObject(serviceFields).refine(feeOrder
   path: ["feeGuidanceMinPaise"],
 });
 
-export const updateServiceSchema = z
+const updateServiceSchema = z
   .strictObject({
     slug: serviceFields.slug.optional(),
     name: serviceFields.name.optional(),

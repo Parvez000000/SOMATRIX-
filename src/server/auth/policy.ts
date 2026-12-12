@@ -27,9 +27,6 @@ export const MFA_REQUIRED_ROLES: readonly Role[] = ["ADMIN", "REPRESENTATIVE"];
 /** Roles that may enrol two-factor authentication. */
 export const MFA_ALLOWED_ROLES: readonly Role[] = ["ADMIN", "REPRESENTATIVE", "PRACTITIONER"];
 
-/** A sensitive admin action needs a TOTP code entered with the action itself. */
-export const FRESH_TOTP_REQUIRED = true;
-
 export const TOKEN_TTL_MS = {
   emailVerification: 24 * HOUR,
   invitation: 48 * HOUR,
@@ -37,7 +34,7 @@ export const TOKEN_TTL_MS = {
 } as const;
 
 /** Failures allowed before the first lockout. */
-export const LOCKOUT_THRESHOLD = 5;
+const LOCKOUT_THRESHOLD = 5;
 const LOCKOUT_BASE_MS = MINUTE;
 const LOCKOUT_MAX_MS = HOUR;
 
