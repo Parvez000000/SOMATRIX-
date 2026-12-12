@@ -8,7 +8,8 @@
  *      must fit the action's entry in src/server/http/actionAccess.ts, else
  *      401 (no session) or 404 (wrong role, or an unknown action);
  *   5. the COARSE role gate:
- *        /admin and /ops -> ADMIN, REPRESENTATIVE (404 for everyone else)
+ *        /admin          -> ADMIN (404 for everyone else)
+ *        /ops            -> ADMIN, REPRESENTATIVE (404 for everyone else)
  *        /practitioner   -> PRACTITIONER
  *        /account        -> CUSTOMER
  *      Every page, server action and route handler enforces the policy

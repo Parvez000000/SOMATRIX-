@@ -15,7 +15,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 11: API hardening
 - [x] Part 12: Config and deployment hardening
 - [x] Part 13: Dependencies
-- [ ] Part 14: Security audit
+- [x] Part 14: Security audit
 
 ## Assumptions
 
@@ -274,6 +274,23 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   app variable) for machines that cannot download Playwright's browser.
 - Part 13: dead code removed (for example the single-key `updateSetting`, superseded by `updateSettings`).
 
+- Part 14: see docs/SECURITY_AUDIT.md (19 checks, 18 findings, abuse tests) and docs/LAUNCH_CHECKLIST.md (founders'
+  manual items with owners). `/security-review` reviews a branch diff only; with no diff on a fresh branch the
+  whole codebase was reviewed by hand instead.
+- Part 14: the wet cupping guard now folds look-alike letters, accents, digits used as letters and all punctuation,
+  matches "wet" near "cup" in either order, and hijama in Arabic/Urdu and Devanagari script. A new migration
+  replaces the database CHECK with the same rule (function `somatrix_is_wet_cupping`). A service legitimately named
+  with "wet" shortly before "cup" (within 10 letters) is refused; none exists.
+- Part 14: new rate-limit tier `passwordChange` (5 per 15 minutes per account).
+- Part 14: `APP_ENV=development` now needs a local `APP_URL` (localhost, `*.localhost`, `*.local`, loopback or a
+  private network address).
+- Part 14: deleting a person's data also deletes their contact form messages (matched on the account's email or
+  mobile and the erased bookings' mobile numbers). Deleted rather than blanked: every message must keep a mobile or
+  an email.
+- Part 14: `npm run check:logs` scans the e2e run's server log lines for personal or secret data; CI runs it after
+  the e2e tests. The pre-commit secret scan runs secretlint with the Node binary directly (Windows fix).
+- Part 14: the e2e API walk now tries every wrong role, not only the first.
+
 ## TODOs
 
 - Part 14: consider a gitleaks full-history scan in CI (it ran clean by hand in Part 12; CI uses secretlint).
@@ -296,8 +313,11 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Founders/accountant: confirm GST position and invoice rules; replace the receipt placeholders in
   `src/server/receipts/businessDetails.ts`.
 - Founders/legal: set `retentionDaysSensitive` and confirm what deletion must keep (NEEDS LEGAL REVIEW).
-- Anonymising does not cover contact messages or unlinked guest bookings with the same mobile number; handled by
-  hand for now.
+- Anonymising does not cover unlinked guest bookings with the same mobile number (audit F-06); handled by hand
+  until the founders and their lawyer decide on identity checks.
+- Audit F-10: decide whether practitioners must use 2FA (recommended). Audit F-16: strip photo metadata before
+  practitioner photos are ever shown to customers.
+- Launch: work through docs/LAUNCH_CHECKLIST.md, then mark check 19 PASS in docs/SECURITY_AUDIT.md.
 - Part 7 follow-up: a success message disappears when its step leaves the "Next steps" list after the page
   refreshes; the status line and history show the result.
 - Founders: confirm adding `preload` to HSTS (Part 11 leaves it out; preloading is hard to undo).

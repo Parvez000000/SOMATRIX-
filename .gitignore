@@ -51,3 +51,6 @@ yarn-error.log*
 # Playwright
 /test-results/
 /playwright-report/
+
+# Part 14: e2e run output scanned by npm run check:logs
+e2e-output.log

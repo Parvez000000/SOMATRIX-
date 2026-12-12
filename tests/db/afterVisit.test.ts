@@ -443,6 +443,20 @@ describe.runIf(dbAvailable)("after the visit and privacy rights (Part 9)", () =>
           comment: "My knee is better",
         },
       );
+      // Part 14 (F-04): contact messages from the requester's mobile or email are deleted too.
+      const own = await owner.contactMessage.create({
+        data: { name: "Asha", mobileE164: "+919876543210", messageEnc: "v1.k1.aaaa.bbbb.cccc" },
+      });
+      const ownEmail = await owner.contactMessage.create({
+        data: {
+          name: "Asha",
+          email: s.customer.user.email.toUpperCase(),
+          messageEnc: "v1.k1.aaaa.bbbb.cccc",
+        },
+      });
+      const other = await owner.contactMessage.create({
+        data: { name: "Someone", mobileE164: "+919811111111", messageEnc: "v1.k1.dddd.eeee.ffff" },
+      });
       const t2 = new Date(now.getTime() + 120_000);
       await anonymiseForDataRequest(
         signedIn.actor,
@@ -475,6 +489,16 @@ describe.runIf(dbAvailable)("after the visit and privacy rights (Part 9)", () =>
       expect((await owner.dataRequest.findUniqueOrThrow({ where: { id: dr.id } })).status).toBe(
         "COMPLETED",
       );
+      expect(
+        await owner.contactMessage.count({ where: { id: { in: [own.id, ownEmail.id] } } }),
+      ).toBe(0);
+      expect(
+        await owner.contactMessage.findUniqueOrThrow({ where: { id: other.id } }),
+      ).toMatchObject({
+        name: "Someone",
+        mobileE164: "+919811111111",
+        messageEnc: "v1.k1.dddd.eeee.ffff",
+      });
       // The reference with the old mobile number finds nothing any more.
       expect(await lookUpBookingForTracking(b.referenceCode, "98765 43210")).toBeNull();
     });

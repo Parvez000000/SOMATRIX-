@@ -142,6 +142,26 @@ export function parseOldKeys(value: string): { id: string; key: Buffer }[] | nul
   return out;
 }
 
+/**
+ * Part 14: a local development address: localhost (or *.localhost, *.local),
+ * a loopback address, or a private network address (so the dev server can be
+ * opened from a phone on the same Wi-Fi).
+ */
+export function isLocalAppUrl(appUrl: string): boolean {
+  let host: string;
+  try {
+    host = new URL(appUrl).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
+  if (host === "[::1]") return true;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
 const SSL_MODES_REQUIRED = ["require", "verify-ca", "verify-full"];
 
 /**
@@ -356,6 +376,15 @@ export function parseServerEnv(source: RawEnv): ServerEnv {
       if (ids.includes(b.FIELD_ENCRYPTION_KEY_ID)) {
         problems.push("FIELD_ENCRYPTION_OLD_KEYS must not reuse FIELD_ENCRYPTION_KEY_ID");
       }
+    }
+    // Part 14 (finding F-05): development turns off several protections
+    // (provider keys, Turnstile, the trusted IP header, database TLS). It is
+    // refused for a public address, so one wrong variable on a real host
+    // cannot quietly turn them all off.
+    if (b.APP_ENV === "development" && !isLocalAppUrl(b.APP_URL)) {
+      problems.push(
+        "APP_ENV=development is allowed only with a local APP_URL (localhost or a private network address)",
+      );
     }
     if (b.APP_ENV !== "development") {
       if (b.TRUSTED_IP_HEADER === "none") {

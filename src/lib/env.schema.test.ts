@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EnvValidationError, parseServerEnv } from "./env.schema";
+import { EnvValidationError, isLocalAppUrl, parseServerEnv } from "./env.schema";
 
 // Obviously fake values built at runtime so secret scanners stay quiet.
 const fakeSecret = (ch: string, bytes = 32) => ch.repeat(bytes);
@@ -290,6 +290,31 @@ describe("parseServerEnv", () => {
       expect(problemsFor({ ...devEnv, TURNSTILE_VERIFY_URL: "https://evil.example/" })).toContain(
         "TURNSTILE_VERIFY_URL must be a http://localhost:<port>/ URL",
       );
+    });
+
+    it("allows APP_ENV=development only with a local APP_URL (Part 14, F-05)", () => {
+      const message =
+        "APP_ENV=development is allowed only with a local APP_URL (localhost or a private network address)";
+      for (const url of [
+        "https://somatrix.in",
+        "http://203.0.113.5:3000",
+        "https://staging.example.com",
+      ]) {
+        expect(problemsFor({ ...devEnv, APP_URL: url }), url).toContain(message);
+      }
+      for (const url of [
+        "http://localhost:3100",
+        "http://127.0.0.1:3000",
+        "http://192.168.1.20:3000",
+        "http://10.0.0.5:3000",
+        "http://172.20.1.1:3000",
+        "http://somatrix.localhost:3000",
+        "http://[::1]:3000",
+      ]) {
+        expect(isLocalAppUrl(url), url).toBe(true);
+      }
+      expect(isLocalAppUrl("http://172.32.0.1")).toBe(false);
+      expect(isLocalAppUrl("not a url")).toBe(false);
     });
 
     it("refuses wildcard CORS origins", () => {

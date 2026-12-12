@@ -288,6 +288,8 @@ export async function changePassword(
     z.strictObject({ currentPassword: loginPasswordSchema, password: z.string().max(1024) }),
     input,
   );
+  // Part 14 (F-02): counted before the current password is checked.
+  await enforceRateLimit("passwordChange", rateLimitKey("user", session.userId));
   const user = await db.user.findUnique({
     where: { id: session.userId },
     select: { passwordHash: true, email: true, name: true },
