@@ -6,8 +6,19 @@ import "server-only";
 
 import { env } from "@/lib/env";
 import type { EmailMessage } from "@/lib/providers/email";
+import { sanitizeText } from "@/lib/validation/text";
 
 const SITE = env.NEXT_PUBLIC_SITE_NAME;
+
+/** A name for the greeting: plain, one line, short (names saved before Part 10 may be anything). */
+function greetingName(name: string): string {
+  return (
+    sanitizeText(name)
+      .replace(/[^\p{L}\p{M} .'’-]/gu, "")
+      .slice(0, 80)
+      .trim() || "there"
+  );
+}
 
 function link(path: string, token: string): string {
   const url = new URL(path, env.APP_URL);
@@ -22,7 +33,7 @@ export function verificationEmail(to: string, name: string, token: string): Emai
     to,
     subject: `Confirm your email for ${SITE}`,
     text:
-      `Hello ${name},\n\nPlease confirm your email address by opening this link and pressing the button on the page. ` +
+      `Hello ${greetingName(name)},\n\nPlease confirm your email address by opening this link and pressing the button on the page. ` +
       `The link works once and expires in 24 hours.\n\n${link("/verify-email", token)}` +
       FOOTER,
   };
@@ -68,7 +79,7 @@ export function invitationEmail(
     to,
     subject: `You have been invited to ${SITE}`,
     text:
-      `Hello ${name},\n\nYou have been invited to join ${SITE} as ${ROLE_LABEL[role]}. ` +
+      `Hello ${greetingName(name)},\n\nYou have been invited to join ${SITE} as ${ROLE_LABEL[role]}. ` +
       `Open this link to set your password. It works once and expires in 48 hours.\n\n` +
       `${link("/invite", token)}` +
       (needs2fa

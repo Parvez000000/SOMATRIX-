@@ -6,6 +6,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { requiredPlain } from "@/lib/validation/text";
+
 import type { Prisma } from "@/generated/prisma/client";
 import type { Actor } from "@/server/authz/actor";
 import { authorize, SYSTEM } from "@/server/authz/can";
@@ -131,8 +133,8 @@ const serviceFields = {
     .min(2)
     .max(60)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { error: "Use lowercase letters, digits and hyphens." }),
-  name: z.string().trim().min(2).max(80),
-  description: z.string().trim().min(1).max(1000),
+  name: requiredPlain(80, "Name", { min: 2, tooShort: "Enter a name of at least 2 characters." }),
+  description: requiredPlain(1000, "Description", { multiline: true }),
   visibilityRule: z.enum(["ALWAYS", "NEEDS_APPROVED_PRACTITIONER"]),
   defaultDurationMinutes: z.number().int().min(15).max(480),
   feeGuidanceMinPaise: paise.default(null),
@@ -148,12 +150,12 @@ const feeOrder = (v: {
   v.feeGuidanceMaxPaise == null ||
   v.feeGuidanceMinPaise <= v.feeGuidanceMaxPaise;
 
-const createServiceSchema = z.strictObject(serviceFields).refine(feeOrder, {
+export const createServiceSchema = z.strictObject(serviceFields).refine(feeOrder, {
   error: "Minimum fee must not be above the maximum.",
   path: ["feeGuidanceMinPaise"],
 });
 
-const updateServiceSchema = z
+export const updateServiceSchema = z
   .strictObject({
     slug: serviceFields.slug.optional(),
     name: serviceFields.name.optional(),

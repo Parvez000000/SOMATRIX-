@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ATTACK_STRINGS, isInertPlainText } from "../../../tests/attackCorpus";
 
 import { buildMessage, MESSAGE_TEMPLATES, type MessageFacts, templatesFor } from "./messages";
 
@@ -51,4 +52,28 @@ describe("message helper", () => {
     expect(templatesFor(facts)).toContain("CONFIRMED");
     expect(templatesFor({ ...facts, status: "CANCELLED" })).toContain("CANCELLED");
   });
+});
+
+describe("message helper: Part 10 attack corpus", () => {
+  it.each(ATTACK_STRINGS)(
+    "stored text %j cannot add lines, links or hidden characters",
+    (attack) => {
+      const evil: MessageFacts = {
+        ...facts,
+        contactName: attack,
+        serviceName: attack,
+        practitioner: { displayName: attack, credentials: [{ title: attack, issuer: attack }] },
+      };
+      const clean = buildMessage("CONFIRMED", facts);
+      for (const template of MESSAGE_TEMPLATES) {
+        const text = buildMessage(template, evil);
+        expect(isInertPlainText(text)).toBe(true);
+        // Same number of lines as with ordinary values: no injected lines.
+        if (template === "CONFIRMED")
+          expect(text.split("\n").length).toBe(clean.split("\n").length);
+        // The greeting only ever holds name characters.
+        expect(text.split("\n")[0]).toMatch(/^Hello( [\p{L}\p{M}.'\u2019-]+)?,$/u);
+      }
+    },
+  );
 });

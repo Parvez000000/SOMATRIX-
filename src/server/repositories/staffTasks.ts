@@ -7,6 +7,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { sanitizeText } from "@/lib/validation/text";
+
 import type { PractitionerIssueKind, StaffTaskType } from "@/generated/prisma/enums";
 import { fieldCipher } from "@/lib/security/fieldCipher";
 import { formatReferenceCode, parseReferenceCode } from "@/lib/utils/referenceCode";
@@ -20,7 +22,6 @@ import { writeAudit } from "./audit";
 import { fieldError } from "./practitioners";
 
 const NOTE_CONTEXT = "StaffTask.note";
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
 export const TASK_TYPE_LABELS: Readonly<Record<StaffTaskType, string>> = Object.freeze({
   PRACTITIONER_ISSUE: "Practitioner issue",
@@ -68,16 +69,20 @@ export async function listOpenStaffTasks(actor: Actor): Promise<StaffTaskDTO[]> 
   }));
 }
 
-const text = (max: number) =>
+const text = (max: number, multiline = false) =>
   z
     .string()
-    .transform((s) => s.replace(CONTROL, "").trim())
+    .max(max * 4)
+    .transform((s) => sanitizeText(s, { multiline }))
     .pipe(z.string().max(max));
 
-const createSchema = z.strictObject({
+export const createSchema = z.strictObject({
   type: z.enum(["PRACTITIONER_ISSUE", "OTHER"]),
-  bookingReference: text(20).optional().default(""),
-  note: text(1000).pipe(z.string().min(3, { error: "Describe the issue in a few words." })),
+  bookingReference: text(20)
+    .pipe(z.string().regex(/^[A-Za-z0-9-]*$/, { error: "Use a reference like SOM-XXXXX-XXXXX." }))
+    .optional()
+    .default(""),
+  note: text(1000, true).pipe(z.string().min(3, { error: "Describe the issue in a few words." })),
 });
 
 /** REPRESENTATIVE or ADMIN. */

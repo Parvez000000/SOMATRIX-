@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { safeHref } from "@/lib/security/safeUrl";
 import type { ReceiptDTO } from "@/server/dto/customerVisit";
 import type { BusinessDetails } from "@/server/receipts/businessDetails";
 import { credentialLine, RECEIPT_NOTE, receiptRows } from "@/server/receipts/receiptDocument";
@@ -25,7 +26,7 @@ export function ReceiptView({
     <div className="space-y-8">
       <div data-print-hide className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <PrintButton />
-        <a href={pdfHref} download className="font-semibold text-sage-700 underline">
+        <a href={safeHref(pdfHref)} download className="font-semibold text-sage-700 underline">
           Download as PDF
         </a>
         {backLink}

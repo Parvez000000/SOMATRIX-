@@ -7,6 +7,8 @@
  * statuses, prices, user ids and consent flags are never trusted: unknown
  * keys are rejected by the strict schemas.
  */
+import { z } from "zod";
+
 import "server-only";
 
 import { env } from "@/lib/env";
@@ -96,18 +98,33 @@ async function verifiedFollowUp(
  * only when the reference and the mobile number both match; the caller then
  * issues a tracking grant. Every failure is the same null.
  */
+/** Tracking lookup form: a reference code and a mobile number, nothing else (Part 10). */
+export const trackLookupSchema = z.strictObject({
+  reference: z
+    .string()
+    .max(40)
+    .regex(/^[A-Za-z0-9 \-]*$/),
+  mobile: z
+    .string()
+    .max(20)
+    .regex(/^[0-9 +\-]*$/),
+});
+
 export async function lookUpBookingForTracking(
   reference: unknown,
   mobile: unknown,
   meta: RequestMeta = {},
 ): Promise<string | null> {
   await enforceRateLimit("trackLookup", meta.ipHash ?? null);
-  const ref = typeof reference === "string" ? reference.slice(0, 40) : "";
+  const parsed = trackLookupSchema.safeParse({ reference, mobile });
+  // Malformed input is answered like a wrong code: the same generic "not found".
+  if (!parsed.success) return null;
+  const ref = parsed.data.reference;
   await enforceRateLimit(
     "trackLookupReference",
     rateLimitKey("reference", parseReferenceCode(ref) ?? ref.toUpperCase()),
   );
-  return findBookingIdByReferenceAndMobile(ref, mobile);
+  return findBookingIdByReferenceAndMobile(ref, parsed.data.mobile);
 }
 
 /** The booking id a tracking grant cookie names, if it is genuine and current. */

@@ -14,6 +14,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { sanitizeText } from "@/lib/validation/text";
+
 import type {
   BookingStatus,
   ChangeRequestType,
@@ -96,19 +98,23 @@ export async function listChangeRequestInbox(actor: Actor): Promise<ChangeReques
   }));
 }
 
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const shortNote = z
   .string()
-  .transform((s) => s.replace(CONTROL, "").trim())
+  .max(2000)
+  .transform((s) => sanitizeText(s, { multiline: true }))
   .pipe(z.string().max(500))
   .optional()
   .default("");
 
-const handleSchema = z.strictObject({
+export const handleSchema = z.strictObject({
   changeRequestId: z.uuid(),
   decision: z.enum(["APPLY", "REJECT"]),
   /** Optional replacement time agreed with the customer (rescheduling only). */
-  newDate: z.string().max(10).optional(),
+  newDate: z
+    .string()
+    .max(10)
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, { error: "Use a valid date." })
+    .optional(),
   newTimeSlot: z
     .enum(TIME_SLOTS)
     .optional()
@@ -322,11 +328,12 @@ export async function listPendingCharges(actor: Actor): Promise<ChargeDTO[]> {
   }));
 }
 
-const waiveSchema = z.strictObject({
+export const waiveSchema = z.strictObject({
   chargeId: z.uuid(),
   reason: z
     .string()
-    .transform((s) => s.replace(CONTROL, "").trim())
+    .max(2000)
+    .transform((s) => sanitizeText(s, { multiline: true }))
     .pipe(
       z
         .string()

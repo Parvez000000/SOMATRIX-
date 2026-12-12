@@ -1,13 +1,14 @@
 /**
  * POST /api/coverage-check  { "pinCode": "110001" }
  * Answers only whether the pin code is covered, plus the locality name.
- * Same-origin only -> rate limited -> strict validation -> read.
+ * CSRF (same origin, Host = APP_URL, custom header) -> rate limited ->
+ * strict validation -> read.
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getRequestContext } from "@/server/auth/context";
-import { isSameOrigin } from "@/server/auth/csrf";
+import { assertTrustedRouteRequest } from "@/server/auth/csrf";
 import { ValidationError } from "@/server/errors";
 import { checkCoverage } from "@/server/repositories/coverage";
 import { RateLimitedError, enforceRateLimit } from "@/server/security/rateLimit";
@@ -25,7 +26,7 @@ function reply(body: object, status: number, requestId: string | null) {
 
 export async function POST(request: Request) {
   const ctx = await getRequestContext();
-  if (!isSameOrigin(request)) return reply({ error: "forbidden" }, 403, ctx.requestId);
+  if (!assertTrustedRouteRequest(request)) return reply({ error: "forbidden" }, 403, ctx.requestId);
   try {
     await enforceRateLimit("coverageCheck", ctx.ipHash);
     const text = await request.text();

@@ -8,24 +8,21 @@ import { z } from "zod";
 
 import type { Role } from "@/generated/prisma/enums";
 import { env } from "@/lib/env";
+import { emailAddress } from "@/lib/validation/common";
+import { PERSON_NAME, PERSON_NAME_MESSAGE, requiredPlain } from "@/lib/validation/text";
 import { hashPassword } from "@/lib/security/password";
 import { checkPassword, PASSWORD_PROBLEM_MESSAGES } from "@/lib/security/passwordPolicy";
 import { generateToken, hashToken } from "@/lib/security/tokens";
 import { PENDING_MFA_SESSION_MS, sessionExpiries, type SessionStage } from "@/server/auth/policy";
 import type { Tx } from "@/server/db";
 
-export const emailSchema = z
-  .string()
-  .trim()
-  .max(254, { error: "Please enter a shorter email address." })
-  .pipe(z.email({ error: "Enter a valid email address, like name@example.com." }))
-  .transform((v) => v.toLowerCase());
+export const emailSchema = emailAddress;
 
-export const nameSchema = z
-  .string()
-  .trim()
-  .min(2, { error: "Please enter your name (at least 2 characters)." })
-  .max(80, { error: "Please keep your name under 80 characters." });
+export const nameSchema = requiredPlain(80, "Your name", {
+  min: 2,
+  tooShort: "Please enter your name (at least 2 characters).",
+  tooLong: "Please keep your name under 80 characters.",
+}).pipe(z.string().regex(PERSON_NAME, { error: PERSON_NAME_MESSAGE }));
 
 /** Accept-anything password field for login (the policy is checked when a password is set). */
 export const loginPasswordSchema = z.string().min(1, { error: "Enter your password." }).max(1024);

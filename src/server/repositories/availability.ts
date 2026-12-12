@@ -130,7 +130,7 @@ export async function listPractitionersForOps(
   });
 }
 
-const ruleSchema = z
+export const ruleSchema = z
   .strictObject({
     practitionerId: z.uuid(),
     weekday: z.coerce.number().int().min(0).max(6),
@@ -193,7 +193,7 @@ export async function addWeeklyRule(
   });
 }
 
-const removeSchema = z.strictObject({ id: z.uuid() });
+export const removeSchema = z.strictObject({ id: z.uuid() });
 
 export async function removeWeeklyRule(
   actor: Actor,
@@ -227,7 +227,7 @@ export async function removeWeeklyRule(
   });
 }
 
-const exceptionSchema = z
+export const exceptionSchema = z
   .strictObject({
     practitionerId: z.uuid(),
     date: z.iso.date({ error: "Choose a date." }),

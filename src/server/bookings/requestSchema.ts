@@ -9,13 +9,24 @@
 import { z } from "zod";
 
 import { addDays, daysBetween, istDateString } from "@/lib/utils/time";
-import { indianMobile, optionalText, pinCode, requiredText } from "@/lib/validation/common";
+import { indianMobile, pinCode } from "@/lib/validation/common";
+import {
+  optionalPersonName,
+  optionalPlain,
+  personName,
+  placeName,
+  requiredPlain,
+} from "@/lib/validation/text";
 
 export const MAX_DAYS_AHEAD = 60;
 export const CONCERN_TEXT_MAX = 500;
 export const CONDITION_TEXT_MAX = 300;
 export const ACCESSIBILITY_TEXT_MAX = 300;
 export const ACCESS_INSTRUCTIONS_MAX = 300;
+export const ADDRESS_MAX = 300;
+export const LOCALITY_MAX = 80;
+export const LANDMARK_MAX = 120;
+export const NAME_MAX = 80;
 
 export const TIME_SLOTS = ["MORNING", "AFTERNOON", "EVENING"] as const;
 export const AGE_BANDS = ["UNDER_18", "AGE_18_59", "AGE_60_PLUS"] as const;
@@ -49,26 +60,26 @@ const step1Shape = {
 };
 
 const step2Shape = {
-  addressLine: requiredText(300, "Your full address"),
-  locality: requiredText(80, "Locality"),
+  addressLine: requiredPlain(ADDRESS_MAX, "Your full address"),
+  locality: placeName(LOCALITY_MAX, "Locality"),
   pinCode,
-  landmark: optionalText(120),
-  accessInstructions: optionalText(ACCESS_INSTRUCTIONS_MAX),
+  landmark: optionalPlain(LANDMARK_MAX),
+  accessInstructions: optionalPlain(ACCESS_INSTRUCTIONS_MAX, { multiline: true }),
   preferredDate,
   preferredTimeSlot: z.enum(TIME_SLOTS, { error: "Please choose a time of day." }),
   timeFlexible: z.boolean().default(false),
 };
 
 const step3Shape = {
-  contactName: requiredText(80, "Your name"),
+  contactName: personName(NAME_MAX, "Your name"),
   contactMobile: indianMobile,
   bookingFor: z.enum(["SELF", "SOMEONE_ELSE"], { error: "Please tell us who the visit is for." }),
-  patientName: optionalText(80),
+  patientName: optionalPersonName(NAME_MAX),
   patientAgeBand: z.enum(AGE_BANDS, { error: "Please choose an age group." }),
   guardianDeclaration: z.boolean().default(false),
-  concernText: optionalText(CONCERN_TEXT_MAX),
-  existingCondition: optionalText(CONDITION_TEXT_MAX),
-  accessibilityNeeds: optionalText(ACCESSIBILITY_TEXT_MAX),
+  concernText: optionalPlain(CONCERN_TEXT_MAX, { multiline: true }),
+  existingCondition: optionalPlain(CONDITION_TEXT_MAX, { multiline: true }),
+  accessibilityNeeds: optionalPlain(ACCESSIBILITY_TEXT_MAX, { multiline: true }),
   contactConsent: z.literal(true, { error: "Please agree so our team can contact you." }),
   emergencyAcknowledged: z.literal(true, {
     error: "Please confirm you understand SOMATRIX is not an emergency service.",

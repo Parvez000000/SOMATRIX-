@@ -521,7 +521,7 @@ export async function completeVisit(
 
 // ------------------------------------------------------------------ raise an issue
 
-const issueSchema = z.strictObject({
+export const issueSchema = z.strictObject({
   kind: z.enum(["CANNOT_ATTEND", "ADDRESS_PROBLEM", "SAFETY_CONCERN"], {
     error: "Choose what the issue is about.",
   }),
@@ -578,7 +578,7 @@ export async function raiseVisitIssue(
 
 // ------------------------------------------------------------------ visit notes
 
-const noteSchema = z.strictObject({
+export const noteSchema = z.strictObject({
   note: plainText(VISIT_NOTE_MAX, `Keep the note under ${VISIT_NOTE_MAX} characters.`).pipe(
     z.string().min(3, { error: "Write a short note." }),
   ),

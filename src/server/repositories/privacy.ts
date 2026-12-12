@@ -13,6 +13,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { sanitizeText } from "@/lib/validation/text";
+
 import type { Prisma } from "@/generated/prisma/client";
 import type { DataRequestType } from "@/generated/prisma/enums";
 import { fieldCipher } from "@/lib/security/fieldCipher";
@@ -32,7 +34,6 @@ import { assertFreshTotp } from "./mfa";
 import { loadSettings } from "./settings";
 
 export const DATA_REQUEST_DETAILS_CONTEXT = "DataRequest.details";
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 export const DATA_REQUEST_DETAILS_MAX = 1000;
 /** What replaces a removed name. */
 export const REMOVED_NAME = "Removed";
@@ -44,8 +45,9 @@ export const dataRequestSchema = z
     }),
     details: z
       .string()
+      .max(DATA_REQUEST_DETAILS_MAX * 4)
       .optional()
-      .transform((s) => (s ?? "").replace(CONTROL, "").trim())
+      .transform((s) => sanitizeText(s ?? "", { multiline: true }))
       .pipe(
         z.string().max(DATA_REQUEST_DETAILS_MAX, {
           error: `Please keep this under ${DATA_REQUEST_DETAILS_MAX} characters.`,

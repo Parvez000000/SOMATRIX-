@@ -53,7 +53,43 @@ const eslintConfig = defineConfig([
           selector: "MemberExpression[object.name='Prisma'][property.name='raw']",
           message: "Prisma.raw is banned. Use Prisma.sql tagged templates.",
         },
+        // XSS (Part 10, docs/INPUT_INVENTORY.md). There is no SafeHtml exception today.
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message:
+            "dangerouslySetInnerHTML is banned. Render text as React children. If HTML is ever truly needed, add one audited SafeHtml component (DOMPurify, strict allowlist) and document why.",
+        },
+        {
+          selector:
+            "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
+          message: "Writing innerHTML/outerHTML is banned. Use textContent or React.",
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment)$/]",
+          message: "Building DOM from HTML strings is banned.",
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+          message: "document.write is banned.",
+        },
+        {
+          selector: "JSXAttribute[name.name=/^on[A-Z]/][value.type='Literal']",
+          message: "Inline event handler strings are banned. Pass a function.",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name=/^(href|src|action|formAction)$/][value.type='Literal'][value.value=/^\\s*(javascript|vbscript|data):/i]",
+          message: "Script and data URLs are banned in href/src/action.",
+        },
       ],
+      // XSS: no string-to-code (Part 10).
+      "react/no-danger": "error",
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-script-url": "error",
     },
   },
   {
@@ -100,6 +136,11 @@ const eslintConfig = defineConfig([
       "no-restricted-properties": "off",
       "no-restricted-imports": "off",
     },
+  },
+  {
+    // Tests hold attack strings such as "javascript:alert(1)" on purpose (Part 10 corpus).
+    files: ["**/*.test.ts", "tests/**"],
+    rules: { "no-script-url": "off" },
   },
   globalIgnores([
     "src/generated/**",

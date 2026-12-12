@@ -11,7 +11,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 7: Operations panel
 - [x] Part 8: Practitioner portal and visit completion
 - [x] Part 9: Receipts, feedback, follow-up, privacy rights
-- [ ] Part 10: Input safety
+- [x] Part 10: Input safety
 - [ ] Part 11: API hardening
 - [ ] Part 12: Config and deployment hardening
 - [ ] Part 13: Dependencies
@@ -183,6 +183,23 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   Anonymising needs a fresh 2FA code and finished or cancelled bookings.
 - Part 9: the data export covers the account and bookings linked to it, never bookings matched by mobile.
 - Part 9: new rate-limit tiers `feedback`, `dataRequest`, `receipt`, `dataExport` (Part 11 sets the limits).
+- Part 10: inventory and rules in docs/INPUT_INVENTORY.md. One shared sanitiser (`src/lib/validation/text.ts`):
+  NFC (not NFKC, so names keep what people typed), control/bidi/zero-width characters removed, ZWJ/ZWNJ kept for
+  Hindi, single-line fields folded onto one line. Text is cleaned silently rather than refused, except names and
+  places (allowed-character rule) and the coverage CSV import (refuses odd characters so the admin can fix the file).
+- Part 10: names (booking contact and patient, contact form, signup, staff invitation) allow letters and marks in
+  any script, spaces and `. ' ’ -` only. Digits and symbols are refused. Practitioner display names and credential
+  titles are plain text (they can hold "Dr." or degree names) and are admin-entered.
+- Part 10: booking locality uses a place-name rule (letters, digits, `. , ' ’ ( ) / & -`).
+- Part 10: names saved before Part 10 are not migrated; every output (React, PDF, CSV, messages, email greeting)
+  is safe for any stored value, which the e2e corpus test proves with values planted in the database.
+- Part 10: the 2FA QR code is an `<img>` with a `data:image/svg+xml` URL instead of inline SVG, so no `SafeHtml`
+  exception exists. Part 12's CSP needs `img-src 'self' data:`.
+- Part 10: route handlers that change state or use cookies need `x-somatrix-request: 1` plus Origin and Host
+  matching APP_URL (`assertTrustedRouteRequest`). Only `/api/coverage-check` is such a handler today; it reads
+  `X-Forwarded-Host` before `Host`, so the hosting proxy must set it to the public host.
+- Part 10: malformed tracking lookups (characters a reference or mobile cannot have) answer the same generic "not
+  found" as a wrong code.
 
 ## TODOs
 
@@ -215,4 +232,5 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   hand for now.
 - Part 7 follow-up: a success message disappears when its step leaves the "Next steps" list after the page
   refreshes; the status line and history show the result.
+- Part 12: CSP must allow `img-src data:` for the 2FA QR image (Part 10).
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".

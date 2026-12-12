@@ -5,15 +5,12 @@
  * press is a POST that writes its own audit entry; nothing is put in the URL.
  * The mobile number is a tap-to-call link.
  */
+import { telHref } from "@/lib/security/safeUrl";
 import { useActionState } from "react";
 
 import { revealContactAction, type RevealState } from "@/app/ops/actions";
 
 const IDLE: RevealState = { status: "idle" };
-
-function telHref(e164: string): string {
-  return `tel:${e164.replace(/[^+\d]/g, "")}`;
-}
 
 function formatMobile(e164: string): string {
   const d = e164.replace(/^\+91/, "");

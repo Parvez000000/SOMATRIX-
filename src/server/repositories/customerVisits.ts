@@ -10,6 +10,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { sanitizeText } from "@/lib/validation/text";
+
 import { Prisma } from "@/generated/prisma/client";
 import { fieldCipher } from "@/lib/security/fieldCipher";
 import { formatReferenceCode } from "@/lib/utils/referenceCode";
@@ -83,7 +85,6 @@ export async function getReceiptForVerifiedBooking(bookingId: string): Promise<R
 
 // ------------------------------------------------------------------ feedback
 
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 export const FEEDBACK_COMMENT_MAX = 1000;
 
 export const feedbackSchema = z.strictObject({
@@ -94,8 +95,9 @@ export const feedbackSchema = z.strictObject({
     .max(5, { error: "Please choose a rating from 1 to 5." }),
   comment: z
     .string()
+    .max(FEEDBACK_COMMENT_MAX * 4)
     .optional()
-    .transform((s) => (s ?? "").replace(CONTROL, "").trim())
+    .transform((s) => sanitizeText(s ?? "", { multiline: true }))
     .pipe(
       z.string().max(FEEDBACK_COMMENT_MAX, {
         error: `Please keep your comment under ${FEEDBACK_COMMENT_MAX} characters.`,

@@ -5,6 +5,7 @@
  * between steps (hidden fields), and every step is checked on the server
  * before moving on. The browser checks below are only for convenience.
  */
+import { CSRF_HEADER, CSRF_HEADER_VALUE } from "@/lib/security/sameOrigin";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
@@ -28,6 +29,10 @@ import {
   ACCESSIBILITY_TEXT_MAX,
   CONCERN_TEXT_MAX,
   CONDITION_TEXT_MAX,
+  ADDRESS_MAX,
+  LANDMARK_MAX,
+  LOCALITY_MAX,
+  NAME_MAX,
 } from "@/server/bookings/requestSchema";
 
 import { UrgentHelp } from "./UrgentHelp";
@@ -356,7 +361,7 @@ function StepWhereWhen({ state, dateMin, dateMax }: StepProps) {
     try {
       const res = await fetch("/api/coverage-check", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", [CSRF_HEADER]: CSRF_HEADER_VALUE },
         body: JSON.stringify({ pinCode: value }),
       });
       const body = (await res.json().catch(() => ({}))) as {
@@ -394,7 +399,7 @@ function StepWhereWhen({ state, dateMin, dateMax }: StepProps) {
           rows={3}
           autoComplete="street-address"
           defaultValue={v.addressLine}
-          maxLength={300}
+          maxLength={ADDRESS_MAX}
           required
           invalid={Boolean(err.addressLine)}
           describedBy={fieldDescribedBy("book-addressLine", true, err.addressLine)}
@@ -448,7 +453,7 @@ function StepWhereWhen({ state, dateMin, dateMax }: StepProps) {
             name="locality"
             autoComplete="address-level3"
             defaultValue={v.locality}
-            maxLength={80}
+            maxLength={LOCALITY_MAX}
             required
             invalid={Boolean(err.locality)}
             describedBy={fieldDescribedBy("book-locality", true, err.locality)}
@@ -489,7 +494,7 @@ function StepWhereWhen({ state, dateMin, dateMax }: StepProps) {
           id="book-landmark"
           name="landmark"
           defaultValue={v.landmark}
-          maxLength={120}
+          maxLength={LANDMARK_MAX}
           invalid={Boolean(err.landmark)}
           describedBy={fieldDescribedBy("book-landmark", false, err.landmark)}
         />
@@ -603,7 +608,7 @@ function StepAboutYou({ state, charges, signedIn }: StepProps) {
             name="contactName"
             autoComplete="name"
             defaultValue={v.contactName}
-            maxLength={80}
+            maxLength={NAME_MAX}
             required
             invalid={Boolean(err.contactName)}
             describedBy={fieldDescribedBy("book-contactName", false, err.contactName)}
@@ -667,7 +672,7 @@ function StepAboutYou({ state, charges, signedIn }: StepProps) {
             id="book-patientName"
             name="patientName"
             defaultValue={v.patientName}
-            maxLength={80}
+            maxLength={NAME_MAX}
             required
             invalid={Boolean(err.patientName)}
             describedBy={fieldDescribedBy("book-patientName", false, err.patientName)}

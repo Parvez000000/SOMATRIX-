@@ -16,6 +16,8 @@
  * as inert text with a leading apostrophe, so it stays inert if the list is
  * ever exported and opened in a spreadsheet.
  */
+import { looksLikeFormula } from "@/lib/utils/csv";
+import { sanitizeText } from "@/lib/validation/text";
 
 export const MAX_BYTES = 256 * 1024;
 export const MAX_ROWS = 2000;
@@ -23,9 +25,9 @@ export const MAX_TEXT = 80;
 export const HEADER = ["pin_code", "locality", "city_or_district"] as const;
 
 const PIN = /^[1-9]\d{5}$/;
-// Control characters (except none: tabs and newlines are not allowed inside a value) and < >.
-const UNSAFE = /[\u0000-\u001f\u007f<>]/;
-const FORMULA_START = /^[=+\-@\t\r]/;
+// Control characters (tabs and newlines are not allowed inside a value either), C1 controls,
+// bidi overrides and isolates, zero-width characters, and < >.
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u200b\ufeff<>]/;
 
 export interface CoverageRow extends CoverageEntry {
   /** 1-based line number in the file. */
@@ -45,7 +47,7 @@ export interface ParsedCoverage {
 
 /** Make a cell inert for spreadsheets. Returns the text and whether it changed. */
 export function neutraliseFormula(value: string): { text: string; changed: boolean } {
-  return FORMULA_START.test(value) ? { text: `'${value}`, changed: true } : { text: value, changed: false };
+  return looksLikeFormula(value) ? { text: `'${value}`, changed: true } : { text: value, changed: false };
 }
 
 /**
@@ -108,15 +110,13 @@ export function splitCsv(text: string): { line: number; fields: string[] }[] | n
   return records;
 }
 
-function cleanText(raw: string): string {
-  return raw.normalize("NFC").trim().replace(/ {2,}/g, " ");
-}
-
 function validateText(raw: string, label: string): { value?: string; error?: string } {
-  const value = cleanText(raw);
+  if (raw.length > MAX_TEXT * 4) return { error: `${label} is longer than ${MAX_TEXT} characters.` };
+  // Refuse (rather than silently strip) anything unusual in an admin's file, so they can fix it.
+  if (UNSAFE.test(raw)) return { error: `${label} has characters that are not allowed.` };
+  const value = sanitizeText(raw);
   if (value.length === 0) return { error: `${label} is empty.` };
   if (value.length > MAX_TEXT) return { error: `${label} is longer than ${MAX_TEXT} characters.` };
-  if (UNSAFE.test(value)) return { error: `${label} has characters that are not allowed.` };
   return { value };
 }
 

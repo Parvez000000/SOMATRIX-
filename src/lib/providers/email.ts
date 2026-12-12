@@ -18,6 +18,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { env } from "@/lib/env";
+import { assertSafeEmailHeaders } from "@/lib/security/emailHeaders";
+
+export { assertSafeEmailHeaders, UnsafeEmailError } from "@/lib/security/emailHeaders";
 
 export interface EmailMessage {
   to: string;
@@ -95,6 +98,7 @@ export function emailProvider(): EmailProvider {
 /** Sends an email. Never throws to the caller's user-facing flow: logs a generic line instead. */
 export async function sendEmailSafely(message: EmailMessage): Promise<boolean> {
   try {
+    assertSafeEmailHeaders(message);
     await emailProvider().send(message);
     return true;
   } catch (err) {

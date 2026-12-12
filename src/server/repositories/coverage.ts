@@ -7,6 +7,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { plainText } from "@/lib/validation/text";
+
 import { env } from "@/lib/env";
 import { pinCode } from "@/lib/validation/common";
 import type { Actor } from "@/server/authz/actor";
@@ -60,8 +62,8 @@ export interface CoverageAreaDTO {
   practitionerCount: number;
 }
 
-const searchSchema = z.strictObject({
-  q: z.string().trim().max(80).default(""),
+export const searchSchema = z.strictObject({
+  q: plainText(80).default(""),
   status: z.enum(["all", "active", "inactive"]).default("all"),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
@@ -120,7 +122,7 @@ function fieldError(path: string, message: string): ValidationError {
   );
 }
 
-const addSchema = z.strictObject({
+export const addSchema = z.strictObject({
   pinCode: z.string().max(12),
   locality: z.string().max(200),
   district: z.string().max(200),
@@ -157,7 +159,7 @@ export async function addCoverageArea(actor: Actor, input: unknown): Promise<Cov
   };
 }
 
-const setActiveSchema = z.strictObject({
+export const setActiveSchema = z.strictObject({
   id: z.uuid(),
   active: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
@@ -193,7 +195,7 @@ export interface CoverageImportPreviewDTO {
   canImport: boolean;
 }
 
-const csvSchema = z.string().max(300_000);
+export const csvSchema = z.string().max(300_000);
 
 async function planImport(csv: string): Promise<CoverageImportPreviewDTO> {
   const parsed = parseCoverageCsv(csv);

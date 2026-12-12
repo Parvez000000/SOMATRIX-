@@ -152,6 +152,23 @@ describe("planCompletion", () => {
     expect(c.ok && c.plan.payment).toEqual({ collected: false, reason: "Nobody home" });
   });
 
+  it("refuses letters in the amount and time fields at the schema", () => {
+    expect(
+      completeVisitSchema.safeParse({
+        outcome: "OTHER",
+        paymentCollected: "yes",
+        amountRupees: "abc",
+      }).success,
+    ).toBe(false);
+    expect(
+      completeVisitSchema.safeParse({
+        outcome: "OTHER",
+        paymentCollected: "yes",
+        collectedAt: "yesterday",
+      }).success,
+    ).toBe(false);
+  });
+
   it("checks the amount, method and time of a payment", () => {
     const base = { outcome: "SERVICE_PROVIDED", deliveredServiceId: SVC };
     for (const bad of [
@@ -166,7 +183,10 @@ describe("planCompletion", () => {
       const input = Object.fromEntries(
         Object.entries({ ...base, ...bad }).filter(([, v]) => v !== undefined),
       );
-      expect(planCompletion(parse(input as Record<string, string>), ctx).ok).toBe(false);
+      // Characters an amount or a time cannot have are refused by the schema (Part 10).
+      const parsed = completeVisitSchema.safeParse(input);
+      if (!parsed.success) continue;
+      expect(planCompletion(parsed.data, ctx).ok).toBe(false);
     }
   });
 

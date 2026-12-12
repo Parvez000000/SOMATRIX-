@@ -3,6 +3,7 @@
  * It is never the only check: every page, server action and route handler
  * enforces the policy again (src/server/authz/can.ts).
  */
+import { isSafeInternalPath } from "@/lib/security/safeUrl";
 import type { Role } from "@/generated/prisma/enums";
 
 import type { SessionStage } from "./policy";
@@ -65,7 +66,8 @@ export function homePathFor(role: Role): string {
 
 /** Only same-site relative paths are followed after login (no open redirects). */
 export function safeNextPath(next: unknown, role: Role): string {
-  if (typeof next !== "string" || !/^\/(?![/\\])[\w\-/]*$/.test(next) || next.length > 200) {
+  // A plain internal path only: no query string, no "//host", no scheme (Part 10).
+  if (!isSafeInternalPath(next) || next.includes("?") || !/^\/[\w\-/]*$/.test(next)) {
     return homePathFor(role);
   }
   const decision = gateDecision(next, { role, stage: "ACTIVE" });

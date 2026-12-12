@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { telHref } from "@/lib/security/safeUrl";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -41,7 +42,7 @@ async function Message({ params }: { params: PageProps<"/admin/messages/[id]">["
           <div>
             <dt className="font-semibold">Mobile</dt>
             <dd>
-              <a className="text-sage-700 underline" href={`tel:${m.mobileE164}`}>
+              <a className="text-sage-700 underline" href={telHref(m.mobileE164)}>
                 {m.mobileE164}
               </a>
             </dd>

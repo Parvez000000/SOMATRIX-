@@ -13,7 +13,7 @@ import { Field, FormView, RecoveryCodes } from "@/components/forms/Form";
 import { IDLE } from "@/server/auth/formState";
 
 export function EnrolmentPanel(
-  props: { done: true } | { done: false; qrSvg: string; secret: string; required: boolean },
+  props: { done: true } | { done: false; qrDataUrl: string; secret: string; required: boolean },
 ) {
   const [state, formAction, pending] = useActionState(confirmEnrolmentAction, IDLE);
   if (state.recoveryCodes) return <RecoveryCodes codes={state.recoveryCodes} />;
@@ -36,12 +36,16 @@ export function EnrolmentPanel(
         Install an authenticator app on your phone (for example Google Authenticator or Microsoft
         Authenticator), then scan this code.
       </p>
-      <div
-        className="mt-6 inline-block rounded-xl border border-[#DDD3C3] bg-[#FFFDF9] p-3"
-        role="img"
-        aria-label="QR code for your authenticator app"
-        dangerouslySetInnerHTML={{ __html: props.qrSvg }}
-      />
+      <div className="mt-6 inline-block rounded-xl border border-[#DDD3C3] bg-[#FFFDF9] p-3">
+        {/* A data URL made on the server; next/image adds nothing for it. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={props.qrDataUrl.startsWith("data:image/svg+xml;base64,") ? props.qrDataUrl : ""}
+          alt="QR code for your authenticator app"
+          width={220}
+          height={220}
+        />
+      </div>
       <p className="mt-4 max-w-prose">
         Cannot scan? Type this key into the app instead:{" "}
         <code className="font-mono text-lg break-all">{props.secret}</code>

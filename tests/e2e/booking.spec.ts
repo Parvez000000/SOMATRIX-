@@ -52,7 +52,7 @@ async function fillStep2(page: Page, pin = "110017") {
 
 async function fillStep3(page: Page, mobile: string) {
   await expect(page.getByRole("heading", { name: "Step 3 of 3: About you" })).toBeVisible();
-  await page.getByLabel("Your name").fill("E2E Guest");
+  await page.getByLabel("Your name").fill("Test Guest");
   await page.getByLabel("Mobile number").fill(mobile);
   await page.getByLabel("Myself").check();
   await page.getByLabel("60 or above").check();
@@ -109,7 +109,7 @@ test.describe("request form", () => {
     await expect(page.locator("main:visible").getByText(reference).first()).toBeVisible();
     await expect(page.getByText("Status now")).toBeVisible();
     const tracked = await page.locator("main:visible").innerText();
-    for (const secret of ["E2E Test Apartments", "E2E secret knee note", mobile, "E2E Guest"]) {
+    for (const secret of ["E2E Test Apartments", "E2E secret knee note", mobile, "Test Guest"]) {
       expect(tracked).not.toContain(secret);
     }
     await expectAccessible(page);
@@ -200,7 +200,7 @@ test.describe("signed-in customer", () => {
     const password = "calm river under old bridge";
 
     await page.goto("/signup");
-    await page.getByLabel("Your name").fill("E2E Customer");
+    await page.getByLabel("Your name").fill("Test Customer");
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Mobile number").fill(uniqueMobile());
     await page.getByLabel("Password").fill(password);

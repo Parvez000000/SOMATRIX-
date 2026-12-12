@@ -8,6 +8,7 @@
  * unit tested (messages.test.ts) with every template.
  */
 import { TIME_SLOT_LABELS } from "@/lib/bookingStatus";
+import { sanitizeText } from "@/lib/validation/text";
 import { formatRupees } from "@/lib/utils/money";
 import { formatDateLong, formatIst, formatIstTime, istDateString } from "@/lib/utils/time";
 
@@ -61,8 +62,19 @@ export function templatesFor(f: MessageFacts): MessageTemplate[] {
   return out;
 }
 
+/**
+ * Every value put into a message is made one line of plain text first, so a
+ * stored value can never add lines, links or hidden characters to a message
+ * a representative copies (Part 10).
+ */
+function inline(text: string, max = 120): string {
+  return sanitizeText(text).slice(0, max);
+}
+
+/** The first word of the name, letters and name punctuation only (no links, digits or symbols). */
 function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? "";
+  const first = inline(name).split(" ")[0] ?? "";
+  return first.replace(/[^\p{L}\p{M}.'’-]/gu, "").slice(0, 40);
 }
 
 function windowText(f: MessageFacts): string {
@@ -74,8 +86,9 @@ function windowText(f: MessageFacts): string {
 function practitionerText(f: MessageFacts): string {
   const p = f.practitioner;
   if (!p) return "";
-  const creds = p.credentials.map((c) => `${c.title} (${c.issuer})`).join("; ");
-  return creds ? `${p.displayName}, ${creds}` : p.displayName;
+  const creds = p.credentials.map((c) => `${inline(c.title)} (${inline(c.issuer)})`).join("; ");
+  const name = inline(p.displayName, 80);
+  return creds ? `${name}, ${creds}` : name;
 }
 
 function contactLine(f: MessageFacts): string {
@@ -95,9 +108,9 @@ function chargeRules(f: MessageFacts): string {
 
 /** The text of one message. Plain text, ready to paste. */
 export function buildMessage(template: MessageTemplate, f: MessageFacts): string {
-  const hello = `Hello ${firstName(f.contactName)},`;
+  const hello = firstName(f.contactName) ? `Hello ${firstName(f.contactName)},` : "Hello,";
   const ref = `Your request reference is ${f.reference}.`;
-  const service = f.serviceName ?? "a home visit";
+  const service = f.serviceName ? inline(f.serviceName, 80) : "a home visit";
   const preferred = `${formatDateLong(f.preferredDate)}, ${TIME_SLOT_LABELS[f.preferredTimeSlot].toLowerCase()}`;
   const lines: string[] = [hello];
   switch (template) {
@@ -133,7 +146,7 @@ export function buildMessage(template: MessageTemplate, f: MessageFacts): string
     case "REMINDER":
       lines.push(
         `A reminder of your SOMATRIX home visit for ${service}.`,
-        `Practitioner: ${f.practitioner?.displayName ?? "as agreed"}.`,
+        `Practitioner: ${f.practitioner ? inline(f.practitioner.displayName, 80) : "as agreed"}.`,
         `Arrival window: ${windowText(f)}.`,
         `Fee: ${f.quotedFeePaise ? formatRupees(f.quotedFeePaise) : "as agreed"}, paid to the practitioner after the visit.`,
         ref,

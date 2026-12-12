@@ -4,6 +4,8 @@
  */
 import { z } from "zod";
 
+import { optionalPlain, requiredPlain } from "./text";
+
 /** Accepts 10 digits starting 6-9, optionally with +91 / 91 / 0 and spaces or hyphens. Outputs E.164. */
 export const indianMobile = z
   .string()
@@ -21,18 +23,28 @@ export const pinCode = z
   .trim()
   .regex(/^[1-9]\d{5}$/, { error: "Enter a 6-digit pin code." });
 
-/** Trimmed text with a length limit; empty becomes undefined. */
-export const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, { error: `Please keep this under ${max} characters.` })
-    .optional()
-    .transform((v) => (v === "" ? undefined : v));
+/**
+ * Single-line sanitised text with a length limit; empty becomes undefined.
+ * See ./text.ts for what sanitising does. Use the helpers there directly for
+ * multi-line text and names.
+ */
+export const optionalText = (max: number) => optionalPlain(max);
 
-export const requiredText = (max: number, label = "This field") =>
-  z
-    .string()
-    .trim()
-    .min(1, { error: `${label} is required.` })
-    .max(max, { error: `Please keep this under ${max} characters.` });
+export const requiredText = (max: number, label = "This field") => requiredPlain(max, label);
+
+/**
+ * An email address: NFC, trimmed, at most 254 characters, lower-cased. Zod's
+ * email check refuses spaces, line breaks and control characters, so an
+ * address can never carry extra email headers.
+ */
+export const emailAddress = z
+  .string()
+  .max(1024, { error: "Please enter a shorter email address." })
+  .transform((v) => v.normalize("NFC").trim())
+  .pipe(
+    z
+      .string()
+      .max(254, { error: "Please enter a shorter email address." })
+      .pipe(z.email({ error: "Enter a valid email address, like name@example.com." })),
+  )
+  .transform((v) => v.toLowerCase());
