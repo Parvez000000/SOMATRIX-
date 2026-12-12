@@ -52,3 +52,19 @@ export function chargeForCustomerChange(
   if (RANK[status] < RANK[s.chargeFromStatus]) return 0;
   return type === "CANCEL" ? s.cancellationChargePaise : s.rescheduleChargePaise;
 }
+
+/**
+ * The charge to create when a representative APPLIES a change request
+ * (Part 7). Only a customer-initiated request can carry a charge, and the
+ * charge is decided by the status saved when the customer asked
+ * (`statusAtRequest`), never by the status when it is applied. Staff
+ * cancellations and reschedules never come through here, so they never
+ * create a charge.
+ */
+export function chargeForChangeRequest(
+  cr: { type: ChangeType; initiatedBy: "CUSTOMER" | "SOMATRIX"; statusAtRequest: BookingStatus },
+  s: ChargeSettings,
+): number {
+  if (cr.initiatedBy !== "CUSTOMER") return 0;
+  return chargeForCustomerChange(cr.type, cr.statusAtRequest, s);
+}

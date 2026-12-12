@@ -14,6 +14,7 @@ import {
   NotFoundError,
   OutOfCoverageError,
   ValidationError,
+  WorkflowError,
 } from "@/server/errors";
 import { ChangeNotAllowedError, TooManyOpenRequestsError } from "@/server/repositories/bookings";
 import { FreshTotpError } from "@/server/repositories/mfa";
@@ -32,6 +33,10 @@ export function errorToFormState(err: unknown, ctx: RequestContext): FormState {
   unstable_rethrow(err);
   if (err instanceof ValidationError) {
     return { status: "error", message: err.message, fieldErrors: err.fieldErrors };
+  }
+  if (err instanceof WorkflowError) {
+    const message = err.details.length ? `${err.message} ${err.details.join(" ")}` : err.message;
+    return { status: "error", message };
   }
   if (err instanceof FreshTotpError) {
     return { status: "error", message: err.message, fieldErrors: { totpCode: [err.message] } };

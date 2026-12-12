@@ -1,5 +1,7 @@
 import "server-only";
 
+import { z } from "zod";
+
 import type { Prisma } from "@/generated/prisma/client";
 import type { Actor } from "@/server/authz/actor";
 import { authorize, SYSTEM } from "@/server/authz/can";
@@ -10,10 +12,13 @@ import {
   resolveSettings,
   SETTING_KEYS,
   SETTING_SCHEMAS,
+  type SettingKey,
   type Settings,
 } from "@/server/settings/definitions";
+import type { RequestContext } from "@/server/requestContext";
 
 import { writeAudit } from "./audit";
+import { assertFreshTotp } from "./mfa";
 
 /** Internal: settings used by server logic (charges, visibility window). Not a DTO for clients. */
 export async function loadSettings(): Promise<Settings> {
@@ -65,3 +70,46 @@ export async function getPublicChargeRules(_actor: Actor): Promise<PublicChargeR
     chargeFromStatus: s.chargeFromStatus,
   };
 }
+
+/**
+ * ADMIN only, with a fresh 2FA code (Part 7). Saves every setting in one
+ * transaction. Each key is validated with its own schema; unknown keys are
+ * rejected. Only keys whose value changed are written and audit-logged.
+ */
+export async function updateSettings(
+  actor: Actor,
+  input: unknown,
+  ctx: RequestContext,
+  now: Date = new Date(),
+): Promise<Settings> {
+  authorize(actor, "settings.manage", SYSTEM);
+  const { totpCode, ...values } = parseInput(
+    z.strictObject({ ...SETTINGS_SHAPE, totpCode: z.string().max(20) }),
+    input,
+  );
+  await assertFreshTotp(actor, totpCode, ctx, now);
+  const current = await loadSettings();
+  await db.$transaction(async (tx) => {
+    for (const key of SETTING_KEYS) {
+      const value = values[key] as Prisma.InputJsonValue;
+      if (JSON.stringify(value) === JSON.stringify(current[key])) continue;
+      await tx.setting.upsert({
+        where: { key },
+        create: { key, value, updatedByUserId: actor.userId },
+        update: { value, updatedByUserId: actor.userId },
+      });
+      await writeAudit(tx, actor, {
+        action: "setting.update",
+        targetType: "Setting",
+        targetId: key,
+        // Setting values are numbers, codes and keyword lists, never personal data.
+        metadata: { value: Array.isArray(value) ? value.join(", ") : (value as string | number) },
+        requestId: ctx.requestId,
+        ipHash: ctx.ipHash,
+      });
+    }
+  });
+  return loadSettings();
+}
+
+const SETTINGS_SHAPE = SETTING_SCHEMAS as { [K in SettingKey]: (typeof SETTING_SCHEMAS)[K] };

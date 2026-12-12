@@ -42,3 +42,17 @@ export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.ou
   if (!result.success) throw new ValidationError(result.error);
   return result.data;
 }
+
+/**
+ * A rule stopped a staff action (for example a workflow guard). The message
+ * is written for staff and is safe to show: it never holds personal data.
+ */
+export class WorkflowError extends Error {
+  readonly code = "WORKFLOW";
+  readonly details: string[];
+  constructor(message: string, details: string[] = []) {
+    super(message);
+    this.name = "WorkflowError";
+    this.details = details;
+  }
+}

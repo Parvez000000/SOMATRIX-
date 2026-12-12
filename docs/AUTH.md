@@ -53,8 +53,8 @@ code typed into the same form (`assertFreshTotp`).
 - `src/server/authz/can.ts` holds the only policy: `can(actor, action, resource)`, deny by default. Staff
   roles that need 2FA are denied everything until it is passed. The full role x action x own/other matrix is
   tested in `src/server/authz/can.test.ts`.
-- `src/proxy.ts` (Next.js 16's name for middleware) is a coarse first gate: `/admin` and `/ops` for ADMIN and
-  REPRESENTATIVE (404 for everyone else, guests included), `/practitioner` for PRACTITIONER, `/account` for
+- `src/proxy.ts` (Next.js 16's name for middleware) is a coarse first gate: `/admin` for ADMIN only and `/ops`
+  for ADMIN and REPRESENTATIVE (Part 7; 404 for everyone else, guests included), `/practitioner` for PRACTITIONER, `/account` for
   CUSTOMER. Every page, server action and repository checks again.
 - Objects an actor may not know about answer 404, not 403.
 - Staff areas are noindex (`X-Robots-Tag` and metadata), not linked from the public site and not listed in

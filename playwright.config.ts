@@ -10,6 +10,10 @@ import { defineConfig, devices } from "@playwright/test";
 import { e2eUrls } from "./scripts/e2e/db.mjs";
 
 const PORT = 3100;
+
+// One pepper per run, shared with the test workers (they inherit this
+// environment), so tests/e2e/operations.spec.ts can create a staff account.
+process.env.E2E_PASSWORD_PEPPER ??= randomBytes(32).toString("base64");
 const baseURL = `http://localhost:${PORT}`;
 const admin =
   process.env.TEST_ADMIN_DATABASE_URL ?? "postgresql://postgres@localhost:5432/postgres";
@@ -44,7 +48,7 @@ export default defineConfig({
       SESSION_SECRET: randomBytes(32).toString("base64"),
       FIELD_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
       FIELD_ENCRYPTION_KEY_ID: "e2e",
-      PASSWORD_PEPPER: randomBytes(32).toString("base64"),
+      PASSWORD_PEPPER: process.env.E2E_PASSWORD_PEPPER,
       NEXT_TELEMETRY_DISABLED: "1",
     },
   },

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { canRequestChange, chargeForCustomerChange, type ChargeSettings } from "./charges";
+import {
+  canRequestChange,
+  chargeForChangeRequest,
+  chargeForCustomerChange,
+  type ChargeSettings,
+} from "./charges";
 
 const S: ChargeSettings = {
   cancellationChargePaise: 10000,
@@ -41,5 +46,21 @@ describe("customer change charges", () => {
     expect(canRequestChange("COMPLETED")).toBe(false);
     expect(canRequestChange("CANCELLED")).toBe(false);
     expect(chargeForCustomerChange("CANCEL", "COMPLETED", S)).toBe(0);
+  });
+});
+
+describe("charges when a change request is applied (Part 7)", () => {
+  it("charges only customer requests made at or after the setting's status", () => {
+    const cr = (over: Partial<Parameters<typeof chargeForChangeRequest>[0]> = {}) => ({
+      type: "CANCEL" as const,
+      initiatedBy: "CUSTOMER" as const,
+      statusAtRequest: "CONFIRMED" as const,
+      ...over,
+    });
+    expect(chargeForChangeRequest(cr(), S)).toBe(10000);
+    expect(chargeForChangeRequest(cr({ type: "RESCHEDULE" }), S)).toBe(5000);
+    expect(chargeForChangeRequest(cr({ statusAtRequest: "PRACTITIONER_ASSIGNED" }), S)).toBe(0);
+    expect(chargeForChangeRequest(cr({ initiatedBy: "SOMATRIX" }), S)).toBe(0);
+    expect(chargeForChangeRequest(cr(), { ...S, chargeFromStatus: "VISIT_IN_PROGRESS" })).toBe(0);
   });
 });

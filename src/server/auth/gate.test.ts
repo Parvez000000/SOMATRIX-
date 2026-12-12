@@ -14,9 +14,22 @@ describe("proxy gate", () => {
       expect(gateDecision(path, active("PRACTITIONER")).kind).toBe("notFound");
       expect(gateDecision(path, null).kind).toBe("notFound");
       expect(gateDecision(path, active("ADMIN")).kind).toBe("allow");
-      expect(gateDecision(path, active("REPRESENTATIVE")).kind).toBe("allow");
     },
   );
+
+  it("lets representatives into /ops but hides /admin from them (Part 7)", () => {
+    for (const path of ["/ops", "/ops/requests/x", "/ops/changes"]) {
+      expect(gateDecision(path, active("REPRESENTATIVE")).kind).toBe("allow");
+    }
+    for (const path of [
+      "/admin",
+      "/admin/settings",
+      "/Admin/users",
+      "/admin/reconciliation/export",
+    ]) {
+      expect(gateDecision(path, active("REPRESENTATIVE")).kind).toBe("notFound");
+    }
+  });
 
   it("sends staff who have not finished 2FA to the 2FA pages", () => {
     expect(gateDecision("/admin", { role: "ADMIN", stage: "MFA_ENROLMENT" })).toEqual({
