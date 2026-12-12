@@ -161,7 +161,10 @@ test.describe("API inventory walk", () => {
   test("protected pages refuse callers without the right session", async ({ request }) => {
     for (const p of inventory.pages) {
       const path = fill(p.path);
-      const anonymous = await request.get(path, { maxRedirects: 0 });
+      const anonymous = await request.get(path, {
+        headers: { Accept: "text/html" },
+        maxRedirects: 0,
+      });
       if (p.withoutSession === "404") {
         expect(anonymous.status(), `${p.path} without a session`).toBe(404);
       } else {

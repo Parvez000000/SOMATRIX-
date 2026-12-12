@@ -124,6 +124,9 @@ async function route(
   let response: NextResponse;
   if (decision.kind === "notFound") {
     response = plain(404, "Not found", false);
+  } else if (decision.kind === "redirect" && !wantsPage(request)) {
+    // Downloads and API-style calls get a plain 401; only page loads are sent to sign in.
+    response = plain(401, "Sign in required", false);
   } else if (decision.kind === "redirect") {
     response = NextResponse.redirect(new URL(decision.to, request.url), 303);
   } else {
@@ -131,6 +134,12 @@ async function route(
   }
   if (rule.hidden) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
+}
+
+/** A browser page load or a Next.js router request (which follows redirects itself). */
+function wantsPage(request: NextRequest): boolean {
+  if (request.headers.has("rsc") || request.headers.has("next-router-prefetch")) return true;
+  return (request.headers.get("accept") ?? "").includes("text/html");
 }
 
 export const config = {

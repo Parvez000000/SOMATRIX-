@@ -140,8 +140,9 @@ idle timeouts (docs/AUTH.md), and the sensitive ones ask for a fresh 2FA code.
 ## Protected pages
 
 Pages read data only (GET never changes state). Without a session, the hidden staff areas answer 404 so
-their existence is not revealed; other areas redirect to `/login` (303). A signed-in user with the wrong
-role always gets 404.
+their existence is not revealed; other areas redirect a page load to `/login` (303) and answer anything
+else (downloads such as the receipt PDF, scripts) with 401. A signed-in user with the wrong role always
+gets 404.
 
 | Path                             | Access                | Without a session |
 | -------------------------------- | --------------------- | ----------------- |
