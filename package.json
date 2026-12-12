@@ -83,5 +83,10 @@
     "*": "node scripts/secret-scan.mjs",
     "*.{ts,tsx,mjs,js}": "eslint --max-warnings=0",
     "*.{ts,tsx,mjs,js,json,css,md,yml,yaml}": "prettier --write"
+  },
+  "allowScripts": {
+    "prisma": true,
+    "@prisma/engines": true,
+    "esbuild": true
   }
 }
