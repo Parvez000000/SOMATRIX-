@@ -93,10 +93,6 @@ export const optionalPlain = (max: number, opts: SanitizeOptions & { tooLong?: s
     .optional()
     .transform((v) => (v === "" || v === undefined ? undefined : v));
 
-/** Sanitised plain text; missing becomes "". */
-export const plainTextOrEmpty = (max: number, opts: SanitizeOptions & { tooLong?: string } = {}) =>
-  plainText(max, opts).optional().default("");
-
 /**
  * Letters and combining marks in any script, spaces, and . ' ’ - only.
  * Must start with a letter. Digits, brackets, <, >, quotes, @, = and so on
@@ -117,8 +113,8 @@ export const optionalPersonName = (max: number) =>
  * A place name (locality, district): letters, digits, spaces and . , ' ’ ( ) / & -.
  * Delhi localities often have numbers ("Sector 62", "Phase 2").
  */
-export const PLACE_NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()/&-]*$/u;
-export const PLACE_NAME_MESSAGE =
+const PLACE_NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()/&-]*$/u;
+const PLACE_NAME_MESSAGE =
   "Please use letters, numbers, spaces and simple punctuation (. , ' ( ) / & -) only.";
 
 export const placeName = (max: number, label = "This field") =>

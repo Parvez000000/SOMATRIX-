@@ -22,19 +22,17 @@ import { ValidationError } from "@/server/errors";
 
 import { CONTENT_TYPES, checkUpload, type FileKind, MAX_UPLOAD_BYTES } from "./fileType";
 
-export { MAX_UPLOAD_BYTES } from "./fileType";
-
-export const SIGNED_URL_TTL_SECONDS = 5 * 60;
+const SIGNED_URL_TTL_SECONDS = 5 * 60;
 
 export type ObjectPrefix = "cred" | "photo";
 
 const KEY = /^(cred|photo)\/[a-f0-9]{32}\.(pdf|jpg|png)$/;
 
-export function isStorageKey(key: string): boolean {
+function isStorageKey(key: string): boolean {
   return KEY.test(key);
 }
 
-export function newObjectKey(prefix: ObjectPrefix, kind: FileKind): string {
+function newObjectKey(prefix: ObjectPrefix, kind: FileKind): string {
   return `${prefix}/${randomBytes(16).toString("hex")}.${kind}`;
 }
 

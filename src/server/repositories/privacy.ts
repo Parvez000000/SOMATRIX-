@@ -33,10 +33,10 @@ import { FEEDBACK_CONTEXT } from "./customerVisits";
 import { assertFreshTotp } from "./mfa";
 import { loadSettings } from "./settings";
 
-export const DATA_REQUEST_DETAILS_CONTEXT = "DataRequest.details";
+const DATA_REQUEST_DETAILS_CONTEXT = "DataRequest.details";
 export const DATA_REQUEST_DETAILS_MAX = 1000;
 /** What replaces a removed name. */
-export const REMOVED_NAME = "Removed";
+const REMOVED_NAME = "Removed";
 
 export const dataRequestSchema = z
   .strictObject({
@@ -65,7 +65,7 @@ export const dataRequestSchema = z
   });
 export type DataRequestInput = z.output<typeof dataRequestSchema>;
 
-export class DuplicateDataRequestError extends WorkflowError {}
+class DuplicateDataRequestError extends WorkflowError {}
 
 /**
  * Records a data request for ADMIN. Called by the privacy service after it has

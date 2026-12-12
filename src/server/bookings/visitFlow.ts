@@ -80,7 +80,7 @@ export const OUTCOME_LABELS: Readonly<Record<VisitOutcome, string>> = Object.fre
 });
 
 /** Outcomes that need a short reason. */
-export const REASON_REQUIRED: readonly VisitOutcome[] = ["NOT_SUITABLE_REFERRED", "OTHER"];
+const REASON_REQUIRED: readonly VisitOutcome[] = ["NOT_SUITABLE_REFERRED", "OTHER"];
 
 export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = Object.freeze({
   CASH: "Cash",
@@ -113,7 +113,7 @@ export const NO_PAYMENT_REASON_MAX = 200;
 export const VISIT_NOTE_MAX = 1000;
 export const ISSUE_NOTE_MAX = 1000;
 /** Rs. 1,00,000. A sanity limit on a typed amount, not a price. */
-export const MAX_PAYMENT_PAISE = 10_000_000;
+const MAX_PAYMENT_PAISE = 10_000_000;
 
 export const startVisitSchema = z.strictObject({
   suitabilityConfirmed: z.literal("yes", {
@@ -158,7 +158,7 @@ export const completeVisitSchema = z.strictObject({
 
 export type CompleteVisitInput = z.output<typeof completeVisitSchema>;
 
-export type PaymentRecord =
+type PaymentRecord =
   | {
       collected: true;
       amountPaise: number;
@@ -168,7 +168,7 @@ export type PaymentRecord =
     }
   | { collected: false; reason: string };
 
-export interface CompletionPlan {
+interface CompletionPlan {
   outcome: VisitOutcome;
   reason: string | null;
   deliveredServiceId: string | null;

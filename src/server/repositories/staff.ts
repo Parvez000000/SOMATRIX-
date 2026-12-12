@@ -40,8 +40,8 @@ import {
 } from "./authShared";
 import { assertFreshTotp } from "./mfa";
 
-export const STAFF_ROLE_VALUES = ["ADMIN", "REPRESENTATIVE", "PRACTITIONER"] as const;
-export type StaffRole = (typeof STAFF_ROLE_VALUES)[number];
+const STAFF_ROLE_VALUES = ["ADMIN", "REPRESENTATIVE", "PRACTITIONER"] as const;
+type StaffRole = (typeof STAFF_ROLE_VALUES)[number];
 const staffRole = z.enum(STAFF_ROLE_VALUES, { error: "Choose a staff role." });
 
 export class LastAdminError extends Error {
@@ -265,7 +265,7 @@ async function otherActiveAdmins(
   return tx.user.count({ where: { role: "ADMIN", status: "ACTIVE", id: { not: excludeUserId } } });
 }
 
-export const changeRoleSchema = z.strictObject({
+const changeRoleSchema = z.strictObject({
   userId: z.uuid(),
   role: staffRole,
   totpCode: z.string().max(20),
@@ -312,7 +312,7 @@ export async function changeUserRole(
   });
 }
 
-export const setActiveSchema = z.strictObject({
+const setActiveSchema = z.strictObject({
   userId: z.uuid(),
   active: z.enum(["true", "false"]).transform((v) => v === "true"),
   totpCode: z.string().max(20),

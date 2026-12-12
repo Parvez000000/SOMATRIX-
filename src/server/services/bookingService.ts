@@ -127,7 +127,7 @@ export async function lookUpBookingForTracking(
 }
 
 /** The booking id a tracking grant cookie names, if it is genuine and current. */
-export function bookingIdFromGrant(grant: string | null | undefined, now?: Date): string | null {
+function bookingIdFromGrant(grant: string | null | undefined, now?: Date): string | null {
   return verifyTrackingGrant(env.SESSION_SECRET, grant, now);
 }
 

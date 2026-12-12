@@ -5,7 +5,7 @@
  */
 import "server-only";
 
-export class BodyTooLargeError extends Error {
+class BodyTooLargeError extends Error {
   readonly code = "BODY_TOO_LARGE";
   constructor() {
     super("Request too large.");

@@ -42,7 +42,7 @@ export type IneligibleReason = keyof typeof INELIGIBLE_REASONS;
 
 export type AvailabilityMatch = "AVAILABLE" | "UNAVAILABLE" | "NOT_SET";
 
-export interface CredentialFacts {
+interface CredentialFacts {
   isRequired: boolean;
   verifiedAt: Date | null;
   /** YYYY-MM-DD, valid through this date. */
@@ -85,7 +85,7 @@ function mustBeValidOn(booking: BookingFacts, now: Date): string {
 }
 
 /** True when the credential has expired as of `date` (both YYYY-MM-DD). */
-export function isExpiredOn(expiresAt: string | null, date: string): boolean {
+function isExpiredOn(expiresAt: string | null, date: string): boolean {
   return expiresAt !== null && expiresAt < date;
 }
 

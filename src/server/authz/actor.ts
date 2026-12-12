@@ -22,7 +22,6 @@ export type UserActor = Extract<Actor, { kind: "user" }>;
 
 export const GUEST: Actor = Object.freeze({ kind: "guest" });
 
-export const STAFF_ROLES = ["PRACTITIONER", "REPRESENTATIVE", "ADMIN"] as const;
 export const OPERATIONS_ROLES = ["REPRESENTATIVE", "ADMIN"] as const;
 
 export class ForbiddenError extends Error {
@@ -33,10 +32,7 @@ export class ForbiddenError extends Error {
   }
 }
 
-export function hasRole(
-  actor: Actor,
-  roles: readonly Role[],
-): actor is Extract<Actor, { kind: "user" }> {
+function hasRole(actor: Actor, roles: readonly Role[]): actor is Extract<Actor, { kind: "user" }> {
   return actor.kind === "user" && roles.includes(actor.role);
 }
 

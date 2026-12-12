@@ -5,7 +5,7 @@
  */
 import { Lora, Noto_Sans_Devanagari, Nunito_Sans } from "next/font/google";
 
-export const lora = Lora({
+const lora = Lora({
   subsets: ["latin"],
   weight: ["600"],
   style: ["normal"],
@@ -13,7 +13,7 @@ export const lora = Lora({
   variable: "--font-lora",
 });
 
-export const nunitoSans = Nunito_Sans({
+const nunitoSans = Nunito_Sans({
   subsets: ["latin"],
   weight: ["400", "600", "700"],
   style: ["normal", "italic"],
@@ -22,7 +22,7 @@ export const nunitoSans = Nunito_Sans({
 });
 
 /** Fallback so Hindi can be added later. Not preloaded: only fetched when Devanagari text appears. */
-export const notoDevanagari = Noto_Sans_Devanagari({
+const notoDevanagari = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
   weight: ["400", "600"],
   display: "swap",

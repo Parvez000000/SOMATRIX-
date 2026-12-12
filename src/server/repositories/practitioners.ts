@@ -49,7 +49,7 @@ import { toAvailabilityDTO } from "./availability";
 import { assertFreshTotp } from "./mfa";
 
 /** Bumped when the wording of the display consent changes. */
-export const PRACTITIONER_DISPLAY_CONSENT_VERSION = "2026-12-draft";
+const PRACTITIONER_DISPLAY_CONSENT_VERSION = "2026-12-draft";
 
 const MAX_DOCUMENTS_PER_CREDENTIAL = 5;
 
@@ -188,7 +188,7 @@ async function toRecordDTO(
 }
 
 /** The profile's owner, for policy checks. NotFoundError when missing. */
-export async function practitionerOwner(
+async function practitionerOwner(
   client: Pick<Tx, "practitionerProfile">,
   practitionerId: unknown,
 ): Promise<{ id: string; userId: string }> {
@@ -653,7 +653,7 @@ export async function updateCredential(
   });
 }
 
-export const verifySchema = z.strictObject({ credentialId: z.uuid() });
+const verifySchema = z.strictObject({ credentialId: z.uuid() });
 
 /**
  * ADMIN only, never their own record. An expired credential cannot be
@@ -925,7 +925,7 @@ export async function addPractitionerPinCodes(
   });
 }
 
-export const removePinSchema = z.strictObject({
+const removePinSchema = z.strictObject({
   practitionerId: z.uuid(),
   pinCode: z.string().regex(/^[1-9]\d{5}$/),
 });
@@ -955,7 +955,7 @@ export async function removePractitionerPinCode(
 
 // ------------------------------------------------------------------ status
 
-export const statusSchema = z.strictObject({
+const statusSchema = z.strictObject({
   practitionerId: z.uuid(),
   status: z.enum(["APPLIED", "UNDER_REVIEW", "VERIFIED", "SUSPENDED"]),
   totpCode: z.string().max(20).optional(),

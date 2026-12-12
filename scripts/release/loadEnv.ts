@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
-export const PRODUCTION_ENV_FILES = [
+const PRODUCTION_ENV_FILES = [
   ".env.production.local",
   ".env.local",
   ".env.production",

@@ -136,7 +136,7 @@ export interface PractitionerBookingSummaryDTO {
   visitDetails: PractitionerVisitDetailsDTO | null;
 }
 
-export interface PractitionerVisitDetailsDTO {
+interface PractitionerVisitDetailsDTO {
   patientName: string;
   patientAgeBand: AgeBand;
   contactMobileE164: string;

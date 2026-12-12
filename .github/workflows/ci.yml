@@ -12,7 +12,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # No build-tool telemetry from CI (Next.js usage telemetry, Prisma CLI checkpoint).
   NEXT_TELEMETRY_DISABLED: "1"
+  CHECKPOINT_DISABLE: "1"
 
 jobs:
   check:
@@ -46,17 +48,24 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install
         run: npm ci
+
+      # Part 13: fail on any high or critical advisory in production dependencies.
+      - name: Dependency audit (production, high and critical)
+        run: npm run audit:prod
+
+      - name: Unused files, dependencies and exports (knip)
+        run: npm run check:unused
 
       - name: Secret scan
         run: npm run secret-scan:all
@@ -95,13 +104,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install
@@ -134,13 +143,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install

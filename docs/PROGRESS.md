@@ -14,7 +14,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 10: Input safety
 - [x] Part 11: API hardening
 - [x] Part 12: Config and deployment hardening
-- [ ] Part 13: Dependencies
+- [x] Part 13: Dependencies
 - [ ] Part 14: Security audit
 
 ## Assumptions
@@ -259,10 +259,26 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 12: full-history secret scan with gitleaks 8.30.0 and trufflehog 3.92.4 (both downloaded from their GitHub
   releases and checksum-verified): clean, nothing to rotate. See docs/DEPLOYMENT.md section 11.
 
+- Part 13: see docs/DEPENDENCIES.md. "Current Node LTS" read as Node 26 (Active LTS since 2026-10-28):
+  `engines` is `>=26.15.0 <27` (latest security release) and `.nvmrc` says 26.15.0; CI reads `.nvmrc`. With
+  `engine-strict`, local installs on Node 22 or 24 now fail, so update Node first.
+- Part 13: TypeScript stays on 6.0.3, not 7.0: typescript-eslint (via eslint-config-next) supports only `<6.1.0`.
+  Prisma stays on 7.10.1: Prisma 8 is still a release candidate.
+- Part 13: the only audit finding (effect, high, under the Prisma CLI) is fixed with an `overrides` entry
+  (effect 3.22.6 under `@prisma/config`), not `npm audit fix --force` (which would downgrade Prisma to 6).
+- Part 13: `qrcode` replaced by `uqr` (no dependencies) for the 2FA QR code; output checked by decoding it.
+- Part 13: npm 11 blocks dependency install scripts unless listed in `allowScripts`; only prisma, @prisma/engines
+  and esbuild are allowed (by name, so Dependabot bumps keep working).
+- Part 13: knip runs in CI (`npm run check:unused`); depcheck is run by hand only (no releases since 2023).
+- Part 13: `playwright.config.ts` takes an optional `PLAYWRIGHT_CHROMIUM_EXECUTABLE` (a test-runner variable, not an
+  app variable) for machines that cannot download Playwright's browser.
+- Part 13: dead code removed (for example the single-key `updateSetting`, superseded by `updateSettings`).
+
 ## TODOs
 
-- Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
-- Part 13: consider a gitleaks full-history scan in CI (it ran clean by hand in Part 12; CI uses secretlint).
+- Part 14: consider a gitleaks full-history scan in CI (it ran clean by hand in Part 12; CI uses secretlint).
+- Dependencies: remove the `effect` override once Prisma ships a fixed version; move to TypeScript 7 once
+  typescript-eslint supports it; take Prisma 8 once it is final (each as its own pull request).
 - Founders to provide NEXT_PUBLIC_SUPPORT_PHONE and NEXT_PUBLIC_SUPPORT_EMAIL (listed in docs/PLACEHOLDERS.md).
 - Part 2: a job to re-encrypt rows still on a retired key (key rotation step 3 in docs/DATABASE.md).
 - Part 2: add a CI check for schema drift (`prisma migrate diff` against a shadow database).

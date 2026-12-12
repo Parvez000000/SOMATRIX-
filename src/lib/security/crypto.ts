@@ -23,7 +23,7 @@ const KEY_BYTES = 32;
 const KEY_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 const B64URL = /^[A-Za-z0-9_-]*$/;
 
-export interface FieldKey {
+interface FieldKey {
   id: string;
   key: Buffer;
 }

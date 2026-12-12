@@ -39,24 +39,3 @@ export function DoorwayIllustration({ className = "" }: { className?: string }) 
     </svg>
   );
 }
-
-/** A soft winding path, used behind the "how it works" steps on wide screens. */
-export function PathLine({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 40 400"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
-      <path
-        className="fill-none stroke-clay-600/50"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeDasharray="2 8"
-        d="M20 0c14 50-14 90 0 140s-14 90 0 130 14 90 0 130"
-      />
-    </svg>
-  );
-}

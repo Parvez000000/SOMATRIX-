@@ -1,0 +1,4 @@
+{
+  "ignores": ["@prisma/client", "@tailwindcss/turbopack", "@types/react-dom", "tailwindcss"],
+  "ignore-patterns": [".next", "src/generated", "coverage", "playwright-report", "test-results"]
+}

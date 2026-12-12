@@ -18,7 +18,7 @@ import {
   requiredPlain,
 } from "@/lib/validation/text";
 
-export const MAX_DAYS_AHEAD = 60;
+const MAX_DAYS_AHEAD = 60;
 export const CONCERN_TEXT_MAX = 500;
 export const CONDITION_TEXT_MAX = 300;
 export const ACCESSIBILITY_TEXT_MAX = 300;
@@ -28,8 +28,8 @@ export const LOCALITY_MAX = 80;
 export const LANDMARK_MAX = 120;
 export const NAME_MAX = 80;
 
-export const TIME_SLOTS = ["MORNING", "AFTERNOON", "EVENING"] as const;
-export const AGE_BANDS = ["UNDER_18", "AGE_18_59", "AGE_60_PLUS"] as const;
+const TIME_SLOTS = ["MORNING", "AFTERNOON", "EVENING"] as const;
+const AGE_BANDS = ["UNDER_18", "AGE_18_59", "AGE_60_PLUS"] as const;
 
 /** First and last dates a customer may ask for (Delhi calendar). */
 export function preferredDateRange(now: Date): { min: string; max: string } {
@@ -40,7 +40,7 @@ export function preferredDateRange(now: Date): { min: string; max: string } {
 const preferredDate = z.iso.date({ error: "Please choose a date." });
 
 /** Adds an issue unless the date is today up to MAX_DAYS_AHEAD days ahead (Delhi time). */
-export function checkPreferredDate(date: string, now: Date, ctx: z.RefinementCtx, path: string) {
+function checkPreferredDate(date: string, now: Date, ctx: z.RefinementCtx, path: string) {
   const ahead = daysBetween(istDateString(now), date);
   if (ahead < 0 || ahead > MAX_DAYS_AHEAD) {
     ctx.addIssue({
@@ -107,12 +107,6 @@ function refineStep3(v: Step3, ctx: z.RefinementCtx) {
   }
 }
 
-export const step1Schema = z.strictObject(step1Shape).superRefine((v, ctx) => {
-  if (v.serviceId && v.concernId) {
-    ctx.addIssue({ code: "custom", path: ["need"], message: "Please choose only one option." });
-  }
-});
-
 export function step2Schema(now: Date) {
   return z.strictObject(step2Shape).superRefine((v, ctx) => {
     checkPreferredDate(v.preferredDate, now, ctx, "preferredDate");
@@ -141,7 +135,6 @@ export function bookingRequestSchema(now: Date) {
   });
 }
 
-export type BookingRequestInput = z.input<ReturnType<typeof bookingRequestSchema>>;
 export type BookingRequest = z.output<ReturnType<typeof bookingRequestSchema>>;
 
 // ------------------------------------------------------------------ change requests

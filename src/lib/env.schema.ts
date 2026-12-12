@@ -10,9 +10,7 @@
  */
 import { z } from "zod";
 
-export const APP_ENVS = ["development", "staging", "production"] as const;
-export type AppEnv = (typeof APP_ENVS)[number];
-
+const APP_ENVS = ["development", "staging", "production"] as const;
 const MIN_SECRET_BYTES = 32;
 const ENCRYPTION_KEY_BYTES = 32;
 
@@ -98,7 +96,7 @@ const KEY_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
  * the one named in TRUSTED_IP_HEADER is read (Part 11); anything else a
  * client sends is ignored. "none" means no proxy (local development).
  */
-export const TRUSTED_IP_HEADERS = [
+const TRUSTED_IP_HEADERS = [
   "none",
   "x-forwarded-for",
   "x-real-ip",

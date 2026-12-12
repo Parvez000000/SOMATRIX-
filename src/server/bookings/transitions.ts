@@ -11,7 +11,7 @@
 import type { BookingStatus, CancelReason } from "@/generated/prisma/enums";
 
 /** Statuses a booking never leaves. */
-export const FINAL_STATUSES: readonly BookingStatus[] = ["COMPLETED", "CANCELLED"];
+const FINAL_STATUSES: readonly BookingStatus[] = ["COMPLETED", "CANCELLED"];
 
 export function isFinal(status: BookingStatus): boolean {
   return FINAL_STATUSES.includes(status);
@@ -90,11 +90,11 @@ export function isAllowedTransition(from: BookingStatus, to: BookingStatus): boo
 // ------------------------------------------------------------------ actions without a status change
 
 /** Workflow actions that change details but not the status. */
-export type DetailAction =
+type DetailAction =
   "LOG_COMMUNICATION" | "SET_SERVICE" | "RECORD_CONSENT" | "SET_FEE" | "RECORD_ACCEPTANCE";
 
 /** Where each detail action is allowed. */
-export const DETAIL_ACTION_STATUSES: Readonly<Record<DetailAction, readonly BookingStatus[]>> =
+const DETAIL_ACTION_STATUSES: Readonly<Record<DetailAction, readonly BookingStatus[]>> =
   Object.freeze({
     LOG_COMMUNICATION: [...NON_FINAL, "COMPLETED", "CANCELLED"],
     SET_SERVICE: [
@@ -218,12 +218,12 @@ export function guardFailures(action: WorkflowAction, f: GuardFacts): GuardCode[
 
 const DETAIL_ACTIONS = Object.keys(DETAIL_ACTION_STATUSES) as DetailAction[];
 
-export function isDetailAction(a: WorkflowAction): a is DetailAction {
+function isDetailAction(a: WorkflowAction): a is DetailAction {
   return (DETAIL_ACTIONS as string[]).includes(a);
 }
 
 /** Staff-panel actions (START_VISIT and COMPLETE_VISIT belong to the practitioner, Part 8). */
-export const STAFF_ACTIONS: readonly WorkflowAction[] = [
+const STAFF_ACTIONS: readonly WorkflowAction[] = [
   "CLAIM",
   "LOG_COMMUNICATION",
   "SET_SERVICE",

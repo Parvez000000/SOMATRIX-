@@ -1,16 +1,16 @@
 /** Parses the tables in docs/API_INVENTORY.md (shared by unit and e2e tests). */
 
-export interface RouteRow {
+interface RouteRow {
   method: string;
   path: string;
   access: string;
 }
-export interface ActionRow {
+interface ActionRow {
   name: string;
   file: string;
   access: string;
 }
-export interface PageRow {
+interface PageRow {
   path: string;
   access: string;
   withoutSession: string;

@@ -107,7 +107,7 @@ export const feedbackSchema = z.strictObject({
 });
 export type FeedbackInput = z.output<typeof feedbackSchema>;
 
-export class FeedbackNotAllowedError extends WorkflowError {}
+class FeedbackNotAllowedError extends WorkflowError {}
 
 /**
  * Internal (see top). One rating per booking, only once it is Completed.

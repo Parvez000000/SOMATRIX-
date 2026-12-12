@@ -11,7 +11,7 @@
  *  - Every cell is quoted and inner quotes are doubled (RFC 4180), so a comma,
  *    quote or line break in text can never start a new cell or row.
  */
-export const FORMULA_START = /^[\s\u3000]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/;
+const FORMULA_START = /^[\s\u3000]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/;
 
 /** True when a spreadsheet might treat this text as a formula. */
 export function looksLikeFormula(text: string): boolean {

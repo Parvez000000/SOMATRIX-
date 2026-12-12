@@ -6,9 +6,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { Actor } from "@/server/authz/actor";
 import { authorize, SYSTEM } from "@/server/authz/can";
 import { db } from "@/server/db";
-import { NotFoundError, parseInput } from "@/server/errors";
+import { parseInput } from "@/server/errors";
 import {
-  isSettingKey,
   resolveSettings,
   SETTING_KEYS,
   SETTING_SCHEMAS,
@@ -29,32 +28,6 @@ export async function loadSettings(): Promise<Settings> {
 /** ADMIN only. */
 export async function getSettingsForAdmin(actor: Actor): Promise<Settings> {
   authorize(actor, "settings.manage", SYSTEM);
-  return loadSettings();
-}
-
-/** ADMIN only. Validates the value with the key's schema. */
-export async function updateSetting(actor: Actor, key: string, value: unknown): Promise<Settings> {
-  authorize(actor, "settings.manage", SYSTEM);
-  if (!isSettingKey(key)) throw new NotFoundError();
-  const parsed = parseInput(SETTING_SCHEMAS[key], value) as Prisma.InputJsonValue | null;
-  await db.$transaction(async (tx) => {
-    if (parsed === null) {
-      await tx.setting.deleteMany({ where: { key } });
-    } else {
-      await tx.setting.upsert({
-        where: { key },
-        create: { key, value: parsed, updatedByUserId: actor.userId },
-        update: { value: parsed, updatedByUserId: actor.userId },
-      });
-    }
-    await writeAudit(tx, actor, {
-      action: "setting.update",
-      targetType: "Setting",
-      targetId: key,
-      // Setting values are numbers/codes, never personal data.
-      metadata: { value: parsed as string | number | null },
-    });
-  });
   return loadSettings();
 }
 

@@ -9,7 +9,7 @@ import type { ReceiptDTO } from "@/server/dto/customerVisit";
 
 import type { BusinessDetails } from "./businessDetails";
 
-export const PAYMENT_METHOD_LABELS = { CASH: "Cash", UPI: "UPI", OTHER: "Other" } as const;
+const PAYMENT_METHOD_LABELS = { CASH: "Cash", UPI: "UPI", OTHER: "Other" } as const;
 
 export const RECEIPT_NOTE =
   "Payment receipt for a home visit. Travel is included in the fee. This is not a tax invoice (GST and invoice rules NEEDS CONFIRMATION).";

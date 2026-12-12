@@ -29,7 +29,6 @@ import { indianMobile } from "@/lib/validation/common";
 import {
   type Actor,
   ForbiddenError,
-  hasRole,
   OPERATIONS_ROLES,
   requireRole,
   type UserActor,
@@ -874,11 +873,6 @@ export async function getBookingForStaff(
     ipHash: context.ipHash ?? null,
   });
   return toStaffDTO(b);
-}
-
-/** True when the actor is operations staff. Re-exported for callers that branch on it. */
-export function isOperations(actor: Actor): boolean {
-  return hasRole(actor, OPERATIONS_ROLES);
 }
 
 /** Encryption contexts for booking fields, shared with the operations repository. */

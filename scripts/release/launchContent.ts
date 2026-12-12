@@ -12,9 +12,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type Rule = { id: string; label: string; re: RegExp };
+type Rule = { id: string; label: string; re: RegExp };
 
-export const RULES: readonly Rule[] = [
+const RULES: readonly Rule[] = [
   {
     id: "marker",
     label: "Review marker",

@@ -9,7 +9,7 @@ The full product brief and rules are in [CLAUDE.md](CLAUDE.md). Build progress i
 
 ## Requirements
 
-- Node.js 22 or newer, npm 10 or newer
+- Node.js 26 LTS (26.15.0 or newer 26.x, see `.nvmrc`), with the npm it ships (11.x)
 - Git
 - Optional but recommended: [gitleaks](https://github.com/gitleaks/gitleaks) for the pre-commit
   secret scan (without it the hook falls back to secretlint)
