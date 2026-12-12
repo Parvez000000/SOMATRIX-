@@ -8,7 +8,7 @@ import { Logo } from "./Logo";
 export function SiteFooter() {
   const { phone, email } = supportContact();
   return (
-    <footer className="border-t border-line bg-sand pb-28 lg:pb-0">
+    <footer data-print-hide className="border-t border-line bg-sand pb-28 lg:pb-0">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.3fr_1fr_1fr]">
         <div className="max-w-sm">
           <Logo />

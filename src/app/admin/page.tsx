@@ -42,7 +42,8 @@ const SECTIONS = [
     heading: "Inboxes and records",
     links: [
       { href: "/admin/messages", label: "Contact messages" },
-      { href: "/admin/data-requests", label: "Data requests" },
+      { href: "/admin/data-requests", label: "Data requests (privacy)" },
+      { href: "/admin/feedback", label: "Customer feedback" },
       { href: "/admin/audit", label: "Audit log" },
     ],
   },

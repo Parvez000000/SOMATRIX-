@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { Loading } from "@/components/PageShell";
 import { changeFormsFor } from "@/components/site/changeFormsFor";
+import { FeedbackForm } from "@/components/site/FeedbackForm";
 import { PageIntro } from "@/components/site/PageIntro";
 import { TrackingView } from "@/components/site/TrackingView";
 import { TrackLookupForm } from "@/components/site/TrackLookupForm";
@@ -13,7 +14,7 @@ import { Section } from "@/components/ui/Section";
 import { readTrackingGrantCookie } from "@/server/auth/trackingCookie";
 import { getTrackingWithGrant } from "@/server/services/bookingService";
 
-import { changeWithGrantAction, forgetTrackingAction } from "./actions";
+import { changeWithGrantAction, feedbackWithGrantAction, forgetTrackingAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "Track a request",
@@ -66,6 +67,12 @@ async function Tracked() {
       <TrackingView
         booking={booking}
         changeForms={changeFormsFor(booking, changeWithGrantAction, new Date())}
+        afterVisit={{
+          receiptHref: "/track/receipt",
+          receiptPdfHref: "/track/receipt/pdf",
+          followUpHref: `/book?followUp=${booking.id}`,
+          feedbackForm: <FeedbackForm action={feedbackWithGrantAction} />,
+        }}
       />
       <form action={forgetTrackingAction} className="border-t border-line pt-6">
         <p className="mb-3 max-w-prose text-muted">

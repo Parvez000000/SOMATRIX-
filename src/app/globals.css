@@ -141,6 +141,16 @@
     scroll-margin-top: 1.5rem;
   }
 
+  /* Part 9: printing a receipt prints only the receipt, not the site frame. */
+  @media print {
+    [data-print-hide] {
+      display: none !important;
+    }
+    body {
+      background: #fff;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

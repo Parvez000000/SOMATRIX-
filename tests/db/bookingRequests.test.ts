@@ -300,6 +300,7 @@ describe.runIf(dbAvailable)("visit requests (Part 6)", () => {
       for (const secret of SENSITIVE) expect(dump).not.toContain(secret);
       expect(Object.keys(view!).sort()).toEqual(
         [
+          "afterVisit",
           "canRequestChange",
           "chargeIfCancelPaise",
           "chargeIfReschedulePaise",

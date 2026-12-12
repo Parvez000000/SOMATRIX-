@@ -16,6 +16,8 @@ import { SESSION_COOKIE_NAME } from "@/lib/security/sessionCookie";
 import { gateDecision, gateRuleFor, REQUEST_ID_HEADER } from "@/server/auth/gate";
 import { resolveSession } from "@/server/repositories/sessions";
 
+const NO_STORE_PREFIXES = ["/track", "/book"] as const;
+
 export async function proxy(request: NextRequest) {
   const requestId = randomUUID();
   const forwarded = new Headers(request.headers);
@@ -45,6 +47,10 @@ export async function proxy(request: NextRequest) {
     if (rule.hidden) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
 
+  // Part 9: tracking, receipts and the (possibly prefilled) booking form are never cached.
+  if (NO_STORE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    response.headers.set("Cache-Control", "no-store");
+  }
   response.headers.set(REQUEST_ID_HEADER, requestId);
   return response;
 }

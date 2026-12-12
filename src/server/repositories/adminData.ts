@@ -350,6 +350,10 @@ export interface DataRequestDTO {
   requesterReference: string;
   bookingReference: string | null;
   hasAccount: boolean;
+  /** The account's email, so the admin can find the customer (null for guests). */
+  accountEmail: string | null;
+  /** DELETE requests: open bookings must be finished or cancelled before anonymising. */
+  openBookingReferences: string[];
   details: string | null;
   createdAt: Date;
   completedAt: Date | null;
@@ -364,7 +368,18 @@ export async function listDataRequests(
   const rows = await db.dataRequest.findMany({
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
     take: 200,
-    include: { booking: { select: { referenceCode: true } } },
+    include: {
+      booking: { select: { referenceCode: true, status: true } },
+      user: {
+        select: {
+          email: true,
+          bookings: {
+            where: { status: { notIn: ["COMPLETED", "CANCELLED"] } },
+            select: { referenceCode: true },
+          },
+        },
+      },
+    },
   });
   await writeAudit(db, actor, {
     action: "dataRequest.list",
@@ -380,6 +395,13 @@ export async function listDataRequests(
     requesterReference: d.requesterReference,
     bookingReference: d.booking ? formatReferenceCode(d.booking.referenceCode) : null,
     hasAccount: d.userId !== null,
+    accountEmail: d.user?.email ?? null,
+    openBookingReferences: [
+      ...(d.user?.bookings ?? []).map((b) => b.referenceCode),
+      ...(d.booking && !["COMPLETED", "CANCELLED"].includes(d.booking.status)
+        ? [d.booking.referenceCode]
+        : []),
+    ].map(formatReferenceCode),
     details: d.detailsEnc ? fieldCipher.decryptOptional(d.detailsEnc, DETAILS_CONTEXT) : null,
     createdAt: d.createdAt,
     completedAt: d.completedAt,
@@ -410,9 +432,21 @@ export async function setDataRequestStatus(
   );
   const current = await db.dataRequest.findUnique({
     where: { id: data.dataRequestId },
-    select: { status: true },
+    select: { status: true, type: true },
   });
   if (!current) throw new NotFoundError();
+  if (
+    data.status === "COMPLETED" &&
+    (current.type === "DELETE" || current.type === "WITHDRAW_CONTACT")
+  ) {
+    // These are completed only by carrying them out (Part 9), never by a status change alone.
+    throw fieldError(
+      "status",
+      current.type === "DELETE"
+        ? "Use “Anonymise now” to carry out a deletion request."
+        : "Use “Stop contacting them” to carry out this request.",
+    );
+  }
   if (!DATA_STATUS_FLOW[current.status].includes(data.status)) {
     throw fieldError("status", "This change is not possible from the request's current status.");
   }

@@ -6,7 +6,7 @@ import { MobileMenu, NavLink } from "./SiteNav";
 
 export function SiteHeader() {
   return (
-    <header className="relative border-b border-line bg-cream">
+    <header data-print-hide className="relative border-b border-line bg-cream">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:py-4">
         <Logo tagline />
         <nav aria-label="Main" className="hidden lg:block">

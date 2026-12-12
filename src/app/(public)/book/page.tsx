@@ -7,7 +7,12 @@ import { Loading } from "@/components/PageShell";
 import { BookingForm } from "@/components/site/BookingForm";
 import { ChargeRules } from "@/components/site/ChargeRules";
 import { PageIntro } from "@/components/site/PageIntro";
+import { Notice } from "@/components/ui/Notice";
 import { Section } from "@/components/ui/Section";
+import { readTrackingGrantCookie } from "@/server/auth/trackingCookie";
+import type { FormValues } from "@/server/bookings/requestForm";
+import type { FollowUpPrefillDTO } from "@/server/dto/customerVisit";
+import { getFollowUpPrefillFor } from "@/server/services/customerVisitService";
 import { preferredDateRange } from "@/server/bookings/requestSchema";
 import { getActor } from "@/server/auth/session";
 import { GUEST } from "@/server/authz/actor";
@@ -21,7 +26,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function BookPage() {
+export default function BookPage(props: PageProps<"/book">) {
   return (
     <>
       <PageIntro
@@ -38,7 +43,7 @@ export default function BookPage() {
         <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
           <div className="min-w-0 max-w-3xl">
             <Suspense fallback={<Loading />}>
-              <LoadedForm />
+              <LoadedForm searchParams={props.searchParams} />
             </Suspense>
           </div>
           <aside className="space-y-4 text-muted lg:pt-2">
@@ -57,27 +62,63 @@ export default function BookPage() {
   );
 }
 
-async function LoadedForm() {
+async function LoadedForm({ searchParams }: { searchParams: PageProps<"/book">["searchParams"] }) {
   await connection();
   const now = new Date();
-  const [services, concerns, actor] = await Promise.all([
+  const [services, concerns, actor, sp] = await Promise.all([
     getPublicServices(now),
     listPublicConcerns(GUEST),
     getActor(),
+    searchParams,
   ]);
   const { min, max } = preferredDateRange(now);
+  // Part 9: a follow-up of a completed visit, only for its owner or the guest tracking it.
+  const followUpOf = typeof sp.followUp === "string" ? sp.followUp.slice(0, 40) : null;
+  const prefill = followUpOf
+    ? await getFollowUpPrefillFor(actor, followUpOf, await readTrackingGrantCookie(), now)
+    : null;
   return (
-    <ChargeRules>
-      {(c) => (
-        <BookingForm
-          services={services.map((s) => ({ id: s.id, name: s.name, description: s.description }))}
-          concerns={concerns.map((c) => ({ id: c.id, label: c.label }))}
-          dateMin={min}
-          dateMax={max}
-          charges={{ cancel: c.cancel, reschedule: c.reschedule, fromStatus: c.fromStatus }}
-          signedIn={actor.kind === "user" && actor.role === "CUSTOMER"}
-        />
-      )}
-    </ChargeRules>
+    <>
+      {prefill ? (
+        <Notice tone="info" title={`Follow-up to your visit ${prefill.followUpReference}`}>
+          <p>
+            We have filled in what we can from that visit
+            {prefill.addressLine ? ", including the address" : ""}. Please check everything, change
+            anything that is different
+            {prefill.addressLine ? "" : ", and type the full address again"}, and choose a new date.
+          </p>
+        </Notice>
+      ) : followUpOf ? (
+        <Notice tone="info" title="We could not fill in the earlier visit">
+          <p>
+            Please fill in the form as usual. If you are not signed in, look up the earlier request
+            on the Track page first, then choose “Request a follow-up visit” there.
+          </p>
+        </Notice>
+      ) : null}
+      <ChargeRules>
+        {(c) => (
+          <BookingForm
+            services={services.map((s) => ({ id: s.id, name: s.name, description: s.description }))}
+            concerns={concerns.map((c) => ({ id: c.id, label: c.label }))}
+            dateMin={min}
+            dateMax={max}
+            charges={{ cancel: c.cancel, reschedule: c.reschedule, fromStatus: c.fromStatus }}
+            signedIn={actor.kind === "user" && actor.role === "CUSTOMER"}
+            followUpOf={prefill?.followUpOfBookingId}
+            initialValues={prefill ? followUpValues(prefill) : undefined}
+          />
+        )}
+      </ChargeRules>
+    </>
   );
+}
+
+function followUpValues(p: FollowUpPrefillDTO): FormValues {
+  const v: FormValues = { locality: p.locality, pinCode: p.pinCode };
+  if (p.need) v.need = p.need;
+  if (p.addressLine) v.addressLine = p.addressLine;
+  if (p.landmark) v.landmark = p.landmark;
+  if (p.accessInstructions) v.accessInstructions = p.accessInstructions;
+  return v;
 }

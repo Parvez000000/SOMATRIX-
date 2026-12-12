@@ -7,6 +7,7 @@ import { ROLE_LABELS, SignedInBar } from "@/components/SignedInBar";
 import { ButtonLink } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { STATUS_LABELS, TIME_SLOT_LABELS } from "@/lib/bookingStatus";
+import { formatRupees } from "@/lib/utils/money";
 import { formatDateLong } from "@/lib/utils/time";
 import { requireRoleOrLogin } from "@/server/auth/session";
 import { listTrackingForCustomer } from "@/server/repositories/bookings";
@@ -28,6 +29,11 @@ async function Account() {
     <>
       <SignedInBar name={session.name} roleLabel={ROLE_LABELS[session.role]} />
       <PageShell title="Your account">
+        <p className="mt-4">
+          <Link href="/account/privacy" className="font-semibold text-sage-700 underline">
+            Your privacy and your data
+          </Link>
+        </p>
         <section aria-labelledby="your-requests" className="mt-8 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 id="your-requests" className="text-2xl">
@@ -78,6 +84,13 @@ async function Account() {
                     <span className="block text-muted">
                       {formatDateLong(b.preferredDate)}, {TIME_SLOT_LABELS[b.preferredTimeSlot]}
                     </span>
+                    {b.pendingCharges.length ? (
+                      <span className="mt-2 block font-bold text-warning">
+                        Charge to pay:{" "}
+                        {b.pendingCharges.map((c) => formatRupees(c.amountPaise)).join(", ")}{" "}
+                        (reason shown inside)
+                      </span>
+                    ) : null}
                     <span className="mt-2 block font-semibold text-sage-700 underline">
                       See progress<span className="sr-only"> of {b.reference}</span>
                     </span>

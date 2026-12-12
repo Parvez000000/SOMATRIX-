@@ -6,11 +6,12 @@ import { Suspense } from "react";
 import { Loading, PageShell } from "@/components/PageShell";
 import { ROLE_LABELS, SignedInBar } from "@/components/SignedInBar";
 import { changeFormsFor } from "@/components/site/changeFormsFor";
+import { FeedbackForm } from "@/components/site/FeedbackForm";
 import { TrackingView } from "@/components/site/TrackingView";
 import { requireRoleOrLogin } from "@/server/auth/session";
 import { getTrackingForCustomer } from "@/server/repositories/bookings";
 
-import { customerChangeAction } from "../../actions";
+import { customerChangeAction, customerFeedbackAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Your request", robots: { index: false } };
 
@@ -40,6 +41,12 @@ async function Request({ params }: { params: PageProps<"/account/requests/[id]">
           <TrackingView
             booking={booking}
             changeForms={changeFormsFor(booking, customerChangeAction, new Date(), booking.id)}
+            afterVisit={{
+              receiptHref: `/account/requests/${booking.id}/receipt`,
+              receiptPdfHref: `/account/requests/${booking.id}/receipt/pdf`,
+              followUpHref: `/book?followUp=${booking.id}`,
+              feedbackForm: <FeedbackForm action={customerFeedbackAction} bookingId={booking.id} />,
+            }}
           />
         </div>
       </PageShell>

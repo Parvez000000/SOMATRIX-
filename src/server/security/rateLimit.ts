@@ -32,7 +32,12 @@ export type RateLimitTier =
   | "trackLookup"
   | "trackLookupReference"
   /** Cancellation and rescheduling requests from tracking. */
-  | "changeRequest";
+  | "changeRequest"
+  /** Part 9: feedback, privacy requests, receipt downloads and data exports. */
+  | "feedback"
+  | "dataRequest"
+  | "receipt"
+  | "dataExport";
 
 export class RateLimitedError extends Error {
   readonly code = "RATE_LIMITED";

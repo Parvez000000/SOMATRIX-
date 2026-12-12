@@ -23,7 +23,21 @@ describe("settings", () => {
         "severe bleeding",
         "head injury",
       ],
+      retentionDaysSensitive: null,
     });
+  });
+
+  it("keeps retention unset unless a valid number of days is stored", () => {
+    expect(resolveSettings([]).retentionDaysSensitive).toBeNull();
+    expect(
+      resolveSettings([{ key: "retentionDaysSensitive", value: 365 }]).retentionDaysSensitive,
+    ).toBe(365);
+    expect(
+      resolveSettings([{ key: "retentionDaysSensitive", value: 5 }]).retentionDaysSensitive,
+    ).toBeNull();
+    expect(
+      resolveSettings([{ key: "retentionDaysSensitive", value: "365" }]).retentionDaysSensitive,
+    ).toBeNull();
   });
 
   it("uses stored values and falls back on invalid ones", () => {

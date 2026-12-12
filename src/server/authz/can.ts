@@ -89,6 +89,9 @@ export interface ActionResources {
   "contactMessage.read": SystemResource;
   "dataRequest.manage": SystemResource;
   "reconciliation.read": SystemResource;
+  "feedback.read": SystemResource;
+  "customerData.export": UserResource;
+  "dataRequest.createOwn": UserResource;
 }
 
 export type Action = keyof ActionResources;
@@ -134,6 +137,9 @@ export const ACTIONS = [
   "contactMessage.read",
   "dataRequest.manage",
   "reconciliation.read",
+  "feedback.read",
+  "customerData.export",
+  "dataRequest.createOwn",
 ] as const satisfies readonly Action[];
 
 const OPS: readonly Role[] = ["REPRESENTATIVE", "ADMIN"];
@@ -215,6 +221,11 @@ const RULES: { [A in Action]: Rule<A> } = {
   "contactMessage.read": adminOnly,
   "dataRequest.manage": adminOnly,
   "reconciliation.read": adminOnly,
+  // Part 9: feedback is seen by ADMIN only in v1 (never published on the site).
+  "feedback.read": adminOnly,
+  // Part 9: a customer exports, or sends privacy requests about, their own account only.
+  "customerData.export": (a, u) => a.role === "CUSTOMER" && u.userId === a.userId,
+  "dataRequest.createOwn": (a, u) => a.role === "CUSTOMER" && u.userId === a.userId,
 };
 
 /** True when the actor may perform the action on the resource. Deny by default. */

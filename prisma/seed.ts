@@ -96,6 +96,8 @@ async function main() {
   }
 
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+    // An unset setting (null, for example retentionDaysSensitive) is stored as no row.
+    if (value === null) continue;
     await prisma.setting.upsert({ where: { key }, create: { key, value }, update: {} });
   }
 

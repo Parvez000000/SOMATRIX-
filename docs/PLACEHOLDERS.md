@@ -22,6 +22,9 @@ real, consented content before launch. Do not invent data (see CLAUDE.md).
 | `UrgentHelp` box on `/book` and `/book/received`: examples of urgent situations                          | Clinically reviewed examples                                            | NEEDS CLINICAL REVIEW                   | Open     |
 | Setting `urgentKeywords` (chest pain, cannot breathe, unconscious, severe bleeding, head injury)         | Clinically reviewed keyword list for the possibleUrgent staff flag      | NEEDS CLINICAL REVIEW                   | Open     |
 | `/book` fees and charges box, `/track` charge notes                                                      | Founders confirm the charge rules                                       | NEEDS CONFIRMATION                      | Open     |
+| `src/server/receipts/businessDetails.ts`: legal entity name, registered address (receipts)               | Real details                                                            | NEEDS CONFIRMATION                      | Open     |
+| Receipts: GST details and invoice rules                                                                  | Confirm with an accountant whether receipts must be tax invoices        | NEEDS CONFIRMATION                      | Open     |
+| Setting `retentionDaysSensitive` (unset) and what a deletion keeps                                       | Retention period and records to keep, from legal advice                 | NEEDS LEGAL REVIEW                      | Open     |
 | `prisma/seed.ts` "Sample Practitioner 1/2"                                                               | Development only (APP_ENV=development). Never in staging or production  | Named "Sample Practitioner"             | Dev only |
 
 ## Photo slots

@@ -36,19 +36,23 @@ export async function getSettingsForAdmin(actor: Actor): Promise<Settings> {
 export async function updateSetting(actor: Actor, key: string, value: unknown): Promise<Settings> {
   authorize(actor, "settings.manage", SYSTEM);
   if (!isSettingKey(key)) throw new NotFoundError();
-  const parsed = parseInput(SETTING_SCHEMAS[key], value) as Prisma.InputJsonValue;
+  const parsed = parseInput(SETTING_SCHEMAS[key], value) as Prisma.InputJsonValue | null;
   await db.$transaction(async (tx) => {
-    await tx.setting.upsert({
-      where: { key },
-      create: { key, value: parsed, updatedByUserId: actor.userId },
-      update: { value: parsed, updatedByUserId: actor.userId },
-    });
+    if (parsed === null) {
+      await tx.setting.deleteMany({ where: { key } });
+    } else {
+      await tx.setting.upsert({
+        where: { key },
+        create: { key, value: parsed, updatedByUserId: actor.userId },
+        update: { value: parsed, updatedByUserId: actor.userId },
+      });
+    }
     await writeAudit(tx, actor, {
       action: "setting.update",
       targetType: "Setting",
       targetId: key,
       // Setting values are numbers/codes, never personal data.
-      metadata: { value: parsed as string | number },
+      metadata: { value: parsed as string | number | null },
     });
   });
   return loadSettings();
@@ -91,19 +95,26 @@ export async function updateSettings(
   const current = await loadSettings();
   await db.$transaction(async (tx) => {
     for (const key of SETTING_KEYS) {
-      const value = values[key] as Prisma.InputJsonValue;
+      const value = values[key] as Prisma.InputJsonValue | null;
       if (JSON.stringify(value) === JSON.stringify(current[key])) continue;
-      await tx.setting.upsert({
-        where: { key },
-        create: { key, value, updatedByUserId: actor.userId },
-        update: { value, updatedByUserId: actor.userId },
-      });
+      if (value === null) {
+        // Unset (for example retentionDaysSensitive): no row means the default, null.
+        await tx.setting.deleteMany({ where: { key } });
+      } else {
+        await tx.setting.upsert({
+          where: { key },
+          create: { key, value, updatedByUserId: actor.userId },
+          update: { value, updatedByUserId: actor.userId },
+        });
+      }
       await writeAudit(tx, actor, {
         action: "setting.update",
         targetType: "Setting",
         targetId: key,
         // Setting values are numbers, codes and keyword lists, never personal data.
-        metadata: { value: Array.isArray(value) ? value.join(", ") : (value as string | number) },
+        metadata: {
+          value: Array.isArray(value) ? value.join(", ") : (value as string | number | null),
+        },
         requestId: ctx.requestId,
         ipHash: ctx.ipHash,
       });

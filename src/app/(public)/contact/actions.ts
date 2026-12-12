@@ -11,7 +11,9 @@ import { assertSameOrigin } from "@/server/auth/csrf";
 import type { FormState } from "@/server/auth/formState";
 import { GUEST } from "@/server/authz/actor";
 import { CONTACT_MESSAGE_MAX, createContactMessage } from "@/server/repositories/contact";
+import { getActor } from "@/server/auth/session";
 import { enforceRateLimit } from "@/server/security/rateLimit";
+import { sendGuestDataRequest } from "@/server/services/customerVisitService";
 
 const FIELDS = ["name", "mobile", "email", "message", "website"] as const;
 /** Hidden from people; bots tend to fill it in. */
@@ -44,5 +46,30 @@ export async function sendContactMessageAction(
     return { status: "ok", message: SENT };
   } catch (err) {
     return { ...errorToFormState(err, ctx), values: echo(form) };
+  }
+}
+
+const DATA_REQUEST_SENT =
+  "Request sent. A SOMATRIX admin will look at it and contact you on the mobile number of that request. We may ask you to confirm it is you before we act.";
+
+/**
+ * Part 9: a privacy request from someone without an account. CSRF check ->
+ * the privacy service rate-limits and checks the reference AND mobile
+ * number like tracking does -> a DataRequest for ADMIN.
+ */
+export async function guestDataRequestAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const ctx = await getRequestContext();
+  try {
+    await assertSameOrigin();
+    const input = formToObject(form, ["reference", "mobile", "type", "details"]);
+    await sendGuestDataRequest(await getActor(), input, { ipHash: ctx.ipHash });
+    return { status: "ok", message: DATA_REQUEST_SENT };
+  } catch (err) {
+    const values: Record<string, string> = {};
+    for (const key of ["reference", "type", "details"]) {
+      const v = form.get(key);
+      if (typeof v === "string") values[key] = v.slice(0, 1000);
+    }
+    return { ...errorToFormState(err, ctx), values };
   }
 }

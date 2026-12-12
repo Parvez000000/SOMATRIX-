@@ -72,7 +72,24 @@ export interface TrackingBookingDTO {
     arrivalWindowEnd: Date | null;
     quotedFeePaise: number | null;
   } | null;
-  pendingCharges: { type: ChargeType; amountPaise: number }[];
+  /**
+   * Pending charges are always shown, with their reason: what the customer
+   * asked for, when, and the status the booking had then.
+   */
+  pendingCharges: {
+    type: ChargeType;
+    amountPaise: number;
+    createdAt: Date;
+    requestedAt: Date | null;
+    statusAtRequest: BookingStatus | null;
+  }[];
+  /** Part 9: what a Completed visit offers (null before completion). */
+  afterVisit: {
+    receiptAvailable: boolean;
+    feedbackGiven: boolean;
+    /** A follow-up request can be started (the booking is Completed). */
+    canFollowUp: boolean;
+  } | null;
   openChangeRequests: {
     type: ChangeRequestType;
     newDate: string | null;
@@ -88,11 +105,13 @@ export interface TrackingBookingDTO {
 /** What a signed-in customer sees for their own booking. */
 export interface CustomerBookingDTO extends BookingSummaryDTO {
   contactName: string;
-  contactMobileE164: string;
+  /** Null once the booking was anonymised (Part 9). */
+  contactMobileE164: string | null;
   bookingFor: BookingFor;
   patientName: string | null;
   patientAgeBand: AgeBand;
-  addressLine: string;
+  /** Null once erased by the retention job or anonymised (Part 9). */
+  addressLine: string | null;
   landmark: string | null;
   pinCode: string;
   accessInstructions: string | null;

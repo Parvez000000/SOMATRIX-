@@ -58,6 +58,8 @@ import { NotFoundError, ValidationError } from "@/server/errors";
 import { CHARGE_RULES_VERSION, PRIVACY_NOTICE_VERSION } from "@/server/policies";
 import { assertServiceAllowed } from "@/server/services/serviceGuard";
 
+import { receiptAvailable } from "@/server/receipts/receiptRules";
+
 import { writeAudit } from "./audit";
 import { assertCovered } from "./coverage";
 import { publicServiceWhere } from "./services";
@@ -103,6 +105,10 @@ export class TooManyOpenRequestsError extends Error {
 export interface BookingRecordContext {
   now: Date;
   urgentKeywords: readonly string[];
+  /** Part 9: set only after the booking service verified the follow-up link. */
+  followUpOfBookingId?: string | null;
+  /** Part 9: the earlier visit's concern, used when the follow-up picks a service. */
+  followUpConcernId?: string | null;
 }
 
 async function uniqueReferenceCode(tx: Tx): Promise<string> {
@@ -157,9 +163,12 @@ export async function insertBookingRequest(
       if (!service) throw notOffered("need");
       assertServiceAllowed(service);
     }
-    if (data.concernId) {
+    const concernId =
+      data.concernId ??
+      (ctx.followUpOfBookingId ? (ctx.followUpConcernId ?? undefined) : undefined);
+    if (concernId) {
       const concern = await tx.concern.findFirst({
-        where: { id: data.concernId, isActive: true },
+        where: { id: concernId, isActive: true },
         select: { id: true },
       });
       if (!concern) throw notOffered("need");
@@ -200,7 +209,8 @@ export async function insertBookingRequest(
         patientName: data.bookingFor === "SOMEONE_ELSE" ? data.patientName : null,
         patientAgeBand: data.patientAgeBand,
         requestedServiceId: data.serviceId ?? null,
-        concernId: data.concernId ?? null,
+        concernId: concernId ?? null,
+        followUpOfBookingId: ctx.followUpOfBookingId ?? null,
         concernTextEnc: fieldCipher.encryptOptional(data.concernText, ENC.concernText),
         existingConditionEnc: fieldCipher.encryptOptional(
           data.existingCondition,
@@ -263,7 +273,12 @@ export async function insertBookingRequest(
         actorUserId: actor.kind === "user" ? actor.userId : null,
         actorRole: actor.kind === "user" ? actor.role : "GUEST",
         createdAt: now,
-        metadata: { possibleDuplicate, possibleUrgent, serviceNotOffered },
+        metadata: {
+          possibleDuplicate,
+          possibleUrgent,
+          serviceNotOffered,
+          followUp: Boolean(ctx.followUpOfBookingId),
+        },
       },
     });
 
@@ -376,7 +391,7 @@ function toCustomerDTO(b: BookingRow): CustomerBookingDTO {
     bookingFor: b.bookingFor,
     patientName: b.patientName,
     patientAgeBand: b.patientAgeBand,
-    addressLine: fieldCipher.decrypt(b.addressLineEnc, ENC.addressLine),
+    addressLine: b.addressLineEnc ? fieldCipher.decrypt(b.addressLineEnc, ENC.addressLine) : null,
     landmark: fieldCipher.decryptOptional(b.landmarkEnc, ENC.landmark),
     pinCode: b.pinCode,
     accessInstructions: fieldCipher.decryptOptional(
@@ -425,7 +440,18 @@ const trackingInclude = {
     select: { toStatus: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   },
-  charges: { where: { status: "PENDING" }, select: { type: true, amountPaise: true } },
+  charges: {
+    where: { status: "PENDING" },
+    select: {
+      type: true,
+      amountPaise: true,
+      createdAt: true,
+      changeRequest: { select: { createdAt: true, statusAtRequest: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  },
+  payment: { select: { amountPaise: true, method: true, collectedAt: true } },
+  feedback: { select: { id: true } },
   changeRequests: {
     where: { status: "OPEN", initiatedBy: "CUSTOMER" },
     select: { type: true, requestedNewDate: true, requestedNewTimeSlot: true, createdAt: true },
@@ -462,7 +488,21 @@ function toTrackingDTO(b: TrackingRow, settings: ChargeSettings): TrackingBookin
           quotedFeePaise: b.quotedFeePaise,
         }
       : null,
-    pendingCharges: b.charges.map((c) => ({ type: c.type, amountPaise: c.amountPaise })),
+    pendingCharges: b.charges.map((c) => ({
+      type: c.type,
+      amountPaise: c.amountPaise,
+      createdAt: c.createdAt,
+      requestedAt: c.changeRequest?.createdAt ?? null,
+      statusAtRequest: c.changeRequest?.statusAtRequest ?? null,
+    })),
+    afterVisit:
+      b.status === "COMPLETED"
+        ? {
+            receiptAvailable: receiptAvailable(b),
+            feedbackGiven: b.feedback !== null,
+            canFollowUp: true,
+          }
+        : null,
     openChangeRequests: b.changeRequests.map((c) => ({
       type: c.type,
       newDate: c.requestedNewDate ? dbDateToString(c.requestedNewDate) : null,
@@ -710,7 +750,11 @@ async function toPractitionerDTO(
   if (access === "NONE" || !can(actor, "booking.read.assigned", bookingResource(b, access))) {
     return null;
   }
-  const detailsAvailable = can(actor, "customerContact.read", bookingResource(b, access));
+  // Erased or anonymised details are never shown, even inside the window.
+  const detailsAvailable =
+    can(actor, "customerContact.read", bookingResource(b, access)) &&
+    b.addressLineEnc !== null &&
+    b.contactMobileE164 !== null;
   const summary: PractitionerBookingSummaryDTO = {
     id: b.id,
     reference: formatReferenceCode(b.referenceCode),
@@ -730,6 +774,7 @@ async function toPractitionerDTO(
     targetId: b.id,
     metadata: { audience: "PRACTITIONER" },
   });
+  if (!b.addressLineEnc || !b.contactMobileE164) return summary;
   const addressLine = fieldCipher.decrypt(b.addressLineEnc, ENC.addressLine);
   summary.visitDetails = {
     patientName: b.patientName ?? b.contactName,

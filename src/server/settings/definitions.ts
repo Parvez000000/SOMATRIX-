@@ -10,6 +10,12 @@
  * request so staff look at it first. The flag only alerts staff; it never
  * rejects a request. NEEDS CLINICAL REVIEW: the list must be reviewed by a
  * clinician before launch.
+ *
+ * retentionDaysSensitive (Part 9): when set, the retention job erases the
+ * encrypted sensitive fields (address, access instructions, health text,
+ * notes) of bookings completed or cancelled more than this many days ago.
+ * Unset (null) by default: nothing is erased automatically. NEEDS LEGAL
+ * REVIEW: the period must be set from legal advice before launch.
  */
 import { z } from "zod";
 
@@ -30,6 +36,8 @@ export const SETTING_SCHEMAS = {
   /** Part 8: a started visit may be completed until this many hours after the window ends. */
   completeVisitHoursAfter: int(1, 72),
   urgentKeywords: z.array(z.string().trim().toLowerCase().min(3).max(60)).max(50),
+  /** Part 9: NEEDS LEGAL REVIEW. Null = the retention job does nothing. */
+  retentionDaysSensitive: int(30, 3650).nullable(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -55,6 +63,8 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
     "severe bleeding",
     "head injury",
   ]) as string[],
+  // NEEDS LEGAL REVIEW: unset until the founders have legal advice on retention.
+  retentionDaysSensitive: null,
 });
 
 export const SETTING_KEYS = Object.keys(SETTING_SCHEMAS) as SettingKey[];

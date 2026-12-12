@@ -218,6 +218,8 @@ enum DataRequestType {
   EXPORT
   DELETE
   CORRECTION
+  /// Part 9: stop contacting me (withdraw consent to be contacted).
+  WITHDRAW_CONTACT
 }
 
 enum DataRequestStatus {
@@ -522,7 +524,8 @@ model Booking {
   /// Null for guests.
   userId                String?       @db.Uuid
   contactName           String
-  contactMobileE164     String
+  /// Null once the booking has been anonymised (Part 9).
+  contactMobileE164     String?
   bookingFor            BookingFor
   patientName           String?
   patientAgeBand        AgeBand
@@ -532,7 +535,8 @@ model Booking {
   concernTextEnc        String?
   existingConditionEnc  String?
   accessibilityNeedsEnc String?
-  addressLineEnc        String
+  /// Null once erased by the retention job or anonymised (Part 9).
+  addressLineEnc        String?
   landmarkEnc           String?
   accessInstructionsEnc String?
   locality              String
@@ -575,6 +579,10 @@ model Booking {
   cancelReason                   CancelReason?
   cancelledBy                    InitiatedBy?
   followUpOfBookingId            String?        @db.Uuid
+  /// Part 9: the encrypted sensitive fields were erased (retention job or anonymisation).
+  sensitiveErasedAt              DateTime?
+  /// Part 9: names and the mobile number were also removed (a deletion request).
+  anonymisedAt                   DateTime?
   createdAt                      DateTime       @default(now())
   updatedAt                      DateTime       @updatedAt
 
@@ -604,6 +612,7 @@ model Booking {
   @@index([assignedPractitionerId, arrivalWindowStart, arrivalWindowEnd])
   @@index([contactMobileE164, createdAt])
   @@index([deliveredServiceId])
+  @@index([followUpOfBookingId])
 }
 
 /// Append-only: UPDATE and DELETE are blocked by a trigger.
@@ -708,13 +717,14 @@ model VisitNote {
 }
 
 model Feedback {
-  id        String   @id @default(uuid()) @db.Uuid
-  bookingId String   @unique @db.Uuid
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @unique @db.Uuid
   /// 1 to 5 (CHECK constraint).
-  rating    Int
-  comment   String?
-  createdAt DateTime @default(now())
-  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  rating     Int
+  /// Part 9: optional plain-text comment, encrypted (customers may mention their health).
+  commentEnc String?
+  createdAt  DateTime @default(now())
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }
 
 // ---------------------------------------------------------------- Operations, privacy, audit
