@@ -35,21 +35,36 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
     },
   ],
-  webServer: {
-    command: `npm run build && npx next start -p ${PORT}`,
-    url: `${baseURL}/robots.txt`,
-    timeout: 300_000,
-    reuseExistingServer: !process.env.CI,
-    stdout: "pipe",
-    env: {
-      APP_ENV: "development",
-      APP_URL: baseURL,
-      DATABASE_URL: e2eUrls(admin).app,
-      SESSION_SECRET: randomBytes(32).toString("base64"),
-      FIELD_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
-      FIELD_ENCRYPTION_KEY_ID: "e2e",
-      PASSWORD_PEPPER: process.env.E2E_PASSWORD_PEPPER,
-      NEXT_TELEMETRY_DISABLED: "1",
+  webServer: [
+    {
+      // Part 11: stand-in for Turnstile's siteverify API (tests/e2e/fixtures.ts).
+      command: "node scripts/e2e/turnstile-stub.mjs",
+      url: "http://127.0.0.1:3101/health",
+      reuseExistingServer: !process.env.CI,
     },
-  },
+    {
+      command: `npm run build && npx next start -p ${PORT}`,
+      url: `${baseURL}/robots.txt`,
+      timeout: 300_000,
+      reuseExistingServer: !process.env.CI,
+      stdout: "pipe",
+      env: {
+        APP_ENV: "development",
+        APP_URL: baseURL,
+        DATABASE_URL: e2eUrls(admin).app,
+        SESSION_SECRET: randomBytes(32).toString("base64"),
+        FIELD_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
+        FIELD_ENCRYPTION_KEY_ID: "e2e",
+        PASSWORD_PEPPER: process.env.E2E_PASSWORD_PEPPER,
+        NEXT_TELEMETRY_DISABLED: "1",
+        // Part 11: each test sends its own X-Forwarded-For (tests/e2e/fixtures.ts).
+        TRUSTED_IP_HEADER: "x-forwarded-for",
+        // Turnstile on, checked against the local stand-in. The site key is
+        // Cloudflare's documented always-pass test key (public by design).
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+        TURNSTILE_SECRET_KEY: "e2e-turnstile-secret",
+        TURNSTILE_VERIFY_URL: "http://127.0.0.1:3101/siteverify",
+      },
+    },
+  ],
 });

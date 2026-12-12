@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { signupAction } from "@/app/_actions/auth";
-import { Checkbox, Field, Form } from "@/components/forms/Form";
+import { Checkbox, Field, Form, FormBotCheck } from "@/components/forms/Form";
 import { PageShell } from "@/components/PageShell";
 
 export const metadata: Metadata = { title: "Create a customer account" };
@@ -61,6 +61,7 @@ export default function SignupPage() {
             </>
           }
         />
+        <FormBotCheck action="signup" />
       </Form>
       <p className="mt-8">
         Already have an account?{" "}

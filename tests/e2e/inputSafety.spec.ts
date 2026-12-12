@@ -14,7 +14,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test, withTestIp } from "./fixtures";
 import { generate } from "otplib";
 import pg from "pg";
 
@@ -258,7 +258,7 @@ test.describe("input safety: attack corpus", () => {
     await assertInert(page, "contact form");
 
     // Staff views.
-    const adminCtx = await browser.newContext();
+    const adminCtx = await browser.newContext(withTestIp());
     const a = await adminCtx.newPage();
     trap(a);
     await signInAsNewAdmin(a);
@@ -315,7 +315,7 @@ test.describe("input safety: attack corpus", () => {
     await adminCtx.close();
 
     // Practitioner view (inside the visibility window: completed an hour ago).
-    const pracCtx = await browser.newContext();
+    const pracCtx = await browser.newContext(withTestIp());
     const pr = await pracCtx.newPage();
     trap(pr);
     await pr.goto("/login");

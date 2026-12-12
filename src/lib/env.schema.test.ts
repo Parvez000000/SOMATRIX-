@@ -30,6 +30,7 @@ const providerEnv = {
   NEXT_PUBLIC_SUPPORT_PHONE: "+91 00000 00000",
   NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com",
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-site-key",
+  TRUSTED_IP_HEADER: "cf-connecting-ip",
 };
 
 const prodEnv = {
@@ -240,5 +241,61 @@ describe("parseServerEnv", () => {
     expect(problemsFor({ ...devEnv, FIELD_ENCRYPTION_OLD_KEYS: `k1:${old}` })[0]).toMatch(
       /must not reuse/,
     );
+  });
+
+  describe("Part 11 settings", () => {
+    it("requires a trusted client IP header outside development", () => {
+      expect(problemsFor({ ...prodEnv, TRUSTED_IP_HEADER: undefined })).toContain(
+        "TRUSTED_IP_HEADER must name the client IP header set by your host outside development",
+      );
+      expect(problemsFor({ ...prodEnv, TRUSTED_IP_HEADER: "x-client-says" })[0]).toMatch(
+        /^TRUSTED_IP_HEADER must be one of/,
+      );
+      expect(parseServerEnv(devEnv).TRUSTED_IP_HEADER).toBe("none");
+      expect(parseServerEnv({ ...prodEnv, TRUSTED_PROXY_HOPS: "2" }).TRUSTED_PROXY_HOPS).toBe(2);
+      expect(problemsFor({ ...prodEnv, TRUSTED_PROXY_HOPS: "9" })).toContain(
+        "TRUSTED_PROXY_HOPS must be a whole number from 1 to 5",
+      );
+    });
+
+    it("requires https for staging", () => {
+      expect(
+        problemsFor({ ...prodEnv, APP_ENV: "staging", APP_URL: "http://staging.example.com" }),
+      ).toContain("APP_URL must use https when APP_ENV is staging");
+    });
+
+    it("needs a token for an Upstash REST URL", () => {
+      expect(
+        problemsFor({ ...prodEnv, RATE_LIMIT_REDIS_URL: "https://eu1-x.upstash.io" }),
+      ).toContain(
+        "RATE_LIMIT_REDIS_TOKEN is required when RATE_LIMIT_REDIS_URL is an https:// URL",
+      );
+      expect(
+        parseServerEnv({
+          ...prodEnv,
+          RATE_LIMIT_REDIS_URL: "https://eu1-x.upstash.io",
+          RATE_LIMIT_REDIS_TOKEN: "t".repeat(20),
+        }).RATE_LIMIT_REDIS_URL,
+      ).toBe("https://eu1-x.upstash.io");
+    });
+
+    it("allows the local Turnstile stand-in only in development", () => {
+      const url = "http://localhost:3101/siteverify";
+      expect(parseServerEnv({ ...devEnv, TURNSTILE_VERIFY_URL: url }).TURNSTILE_VERIFY_URL).toBe(
+        url,
+      );
+      expect(problemsFor({ ...prodEnv, TURNSTILE_VERIFY_URL: url })).toContain(
+        "TURNSTILE_VERIFY_URL may be set only when APP_ENV is development",
+      );
+      expect(problemsFor({ ...devEnv, TURNSTILE_VERIFY_URL: "https://evil.example/" })).toContain(
+        "TURNSTILE_VERIFY_URL must be a http://localhost:<port>/ URL",
+      );
+    });
+
+    it("refuses wildcard CORS origins", () => {
+      expect(problemsFor({ ...prodEnv, CORS_ALLOWED_ORIGINS: "*" })[0]).toMatch(
+        /^CORS_ALLOWED_ORIGINS must be/,
+      );
+    });
   });
 });

@@ -8,6 +8,7 @@
 import { CSRF_HEADER, CSRF_HEADER_VALUE } from "@/lib/security/sameOrigin";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BotCheck } from "@/components/forms/BotCheck";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { bookingStepAction } from "@/app/(public)/book/actions";
@@ -175,6 +176,8 @@ export function BookingForm(props: BookingFormProps) {
           {state.step === 2 ? <StepWhereWhen {...props} state={state} /> : null}
           {state.step === 3 ? <StepAboutYou {...props} state={state} /> : null}
         </div>
+
+        {state.step === 3 ? <BotCheck action="booking" resetSignal={state.seq} /> : null}
 
         <div className="flex flex-wrap items-center gap-4 border-t border-line pt-6">
           {state.step < 3 ? (

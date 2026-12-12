@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 
 import { getRequestContext } from "@/server/auth/context";
 import { getActor } from "@/server/auth/session";
+import { RateLimitedError, rateLimitedResponse } from "@/server/http/responses";
 import { exportMyData } from "@/server/services/customerVisitService";
 
 const COMMON = {
@@ -32,6 +33,7 @@ export async function GET() {
       },
     });
   } catch (err) {
+    if (err instanceof RateLimitedError) return rateLimitedResponse(err, ctx);
     console.error(
       `[data export] ${err instanceof Error ? err.name : "unknown"} request=${ctx.requestId ?? "-"}`,
     );

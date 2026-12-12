@@ -22,6 +22,7 @@ import { db } from "@/server/db";
 import { parseInput, ValidationError } from "@/server/errors";
 import { PRIVACY_NOTICE_VERSION } from "@/server/policies";
 import type { RequestContext } from "@/server/requestContext";
+import { enforceBotCheck } from "@/lib/providers/botCheck";
 import { enforceRateLimit, rateLimitKey } from "@/server/security/rateLimit";
 
 import { writeAudit } from "./audit";
@@ -63,8 +64,10 @@ export async function signUpCustomer(
   input: unknown,
   ctx: RequestContext,
   now: Date = new Date(),
+  botCheckToken?: string,
 ): Promise<{ ok: true }> {
   await enforceRateLimit("signup", ctx.ipHash);
+  await enforceBotCheck(botCheckToken, "signup");
   const data = parseInput(signupSchema, input);
   const hashed = await hashNewPassword(data.password, { email: data.email, name: data.name });
   if (!hashed.ok) throw passwordError(hashed.message);
@@ -144,7 +147,7 @@ export async function resendVerification(
   ctx: RequestContext,
   now: Date = new Date(),
 ): Promise<{ ok: true }> {
-  await enforceRateLimit("verificationResend", ctx.ipHash);
+  await enforceRateLimit("verificationResendIp", ctx.ipHash);
   const parsed = z.strictObject({ email: emailSchema }).safeParse(input);
   if (!parsed.success) return { ok: true };
   await enforceRateLimit("verificationResend", rateLimitKey("email", parsed.data.email));
@@ -182,7 +185,7 @@ export async function requestPasswordReset(
   ctx: RequestContext,
   now: Date = new Date(),
 ): Promise<{ ok: true }> {
-  await enforceRateLimit("passwordReset", ctx.ipHash);
+  await enforceRateLimit("passwordResetIp", ctx.ipHash);
   const parsed = z.strictObject({ email: emailSchema }).safeParse(input);
   if (!parsed.success) return { ok: true };
   await enforceRateLimit("passwordReset", rateLimitKey("email", parsed.data.email));
@@ -225,7 +228,7 @@ export async function resetPassword(
   ctx: RequestContext,
   now: Date = new Date(),
 ): Promise<boolean> {
-  await enforceRateLimit("passwordReset", ctx.ipHash);
+  await enforceRateLimit("passwordResetIp", ctx.ipHash);
   const parsed = z
     .strictObject({ token: z.string().max(100), password: z.string().max(1024) })
     .safeParse(input);

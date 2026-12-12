@@ -94,6 +94,39 @@ const emailFrom = (name: string) =>
 const KEY_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 /**
+ * Request headers that a hosting proxy may set with the real client IP. Only
+ * the one named in TRUSTED_IP_HEADER is read (Part 11); anything else a
+ * client sends is ignored. "none" means no proxy (local development).
+ */
+export const TRUSTED_IP_HEADERS = [
+  "none",
+  "x-forwarded-for",
+  "x-real-ip",
+  "cf-connecting-ip",
+  "true-client-ip",
+  "fly-client-ip",
+] as const;
+
+/** `https://a.example,https://b.example`: exact origins only, no wildcards or paths. */
+export function parseOriginList(value: string): string[] | null {
+  const out: string[] = [];
+  for (const raw of value.split(",")) {
+    const v = raw.trim();
+    if (!v || v.includes("*")) return null;
+    let u: URL;
+    try {
+      u = new URL(v);
+    } catch {
+      return null;
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (u.origin !== v) return null;
+    out.push(u.origin);
+  }
+  return out;
+}
+
+/**
  * Parse `id:base64key,id:base64key`. Returns null when malformed. Exported for
  * the crypto module so both agree on the format.
  */
@@ -150,6 +183,45 @@ const alwaysRequired = z.object({
     .regex(/^[a-z0-9-]{2,32}$/, { error: "STORAGE_REGION must be a region name like ap-south-1" })
     .default("auto"),
   ALLOW_PLACEHOLDER_CONTENT: booleanFlag("ALLOW_PLACEHOLDER_CONTENT"),
+  /** Part 11: the one header the hosting proxy sets with the client IP. */
+  TRUSTED_IP_HEADER: z
+    .enum(TRUSTED_IP_HEADERS, {
+      error: `TRUSTED_IP_HEADER must be one of: ${TRUSTED_IP_HEADERS.join(", ")}`,
+    })
+    .default("none"),
+  /**
+   * For x-forwarded-for: how many trusted proxies append to the header. The
+   * client IP is the entry this many places from the right (default 1: the
+   * entry added by the proxy closest to the app).
+   */
+  TRUSTED_PROXY_HOPS: z
+    .string()
+    .regex(/^[1-5]$/, { error: "TRUSTED_PROXY_HOPS must be a whole number from 1 to 5" })
+    .default("1")
+    .transform(Number),
+  /** Upstash REST token, needed only when RATE_LIMIT_REDIS_URL is an https:// REST URL. */
+  RATE_LIMIT_REDIS_TOKEN: z.string().optional(),
+  /**
+   * Exact origins allowed to make cross-origin requests to a route that opts
+   * in to CORS. No route does today (the app is same-origin only). Optional.
+   */
+  CORS_ALLOWED_ORIGINS: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || parseOriginList(v) !== null, {
+      error:
+        "CORS_ALLOWED_ORIGINS must be comma-separated exact origins like https://example.com (no wildcards or paths)",
+    }),
+  /**
+   * Development and tests only: send Turnstile token checks to this URL
+   * instead of Cloudflare (the end-to-end tests run a local stand-in).
+   */
+  TURNSTILE_VERIFY_URL: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\//.test(v), {
+      error: "TURNSTILE_VERIFY_URL must be a http://localhost:<port>/ URL",
+    }),
   NEXT_PUBLIC_SITE_NAME: z.string().min(1).default("SOMATRIX"),
 });
 
@@ -237,6 +309,18 @@ export function parseServerEnv(source: RawEnv): ServerEnv {
       }
     }
     if (b.APP_ENV !== "development") {
+      if (b.TRUSTED_IP_HEADER === "none") {
+        problems.push(
+          "TRUSTED_IP_HEADER must name the client IP header set by your host outside development",
+        );
+      }
+      // Part 11: HSTS and upgrade-insecure-requests only work over https.
+      if (b.APP_ENV === "staging" && !b.APP_URL.startsWith("https://")) {
+        problems.push("APP_URL must use https when APP_ENV is staging");
+      }
+      if (b.TURNSTILE_VERIFY_URL) {
+        problems.push("TURNSTILE_VERIFY_URL may be set only when APP_ENV is development");
+      }
       // Database hardening (docs/DATABASE.md): TLS required and never a superuser login.
       const db = new URL(b.DATABASE_URL);
       if (!SSL_MODES_REQUIRED.includes(db.searchParams.get("sslmode") ?? "")) {
@@ -257,6 +341,15 @@ export function parseServerEnv(source: RawEnv): ServerEnv {
       if (!b.APP_URL.startsWith("https://")) {
         problems.push("APP_URL must use https when APP_ENV is production");
       }
+    }
+  }
+
+  if (providers.success) {
+    const url = providers.data.RATE_LIMIT_REDIS_URL;
+    if (url?.startsWith("https:") && !input.RATE_LIMIT_REDIS_TOKEN) {
+      problems.push(
+        "RATE_LIMIT_REDIS_TOKEN is required when RATE_LIMIT_REDIS_URL is an https:// URL",
+      );
     }
   }
 

@@ -24,7 +24,8 @@
     "db:migrate": "prisma migrate deploy && prisma db execute --file scripts/db/app-grants.sql",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "create-admin": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/create-admin.ts"
+    "create-admin": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/create-admin.ts",
+    "check:headers": "node scripts/check-headers.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

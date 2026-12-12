@@ -35,6 +35,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Part 11: the rate limiter's Redis store is tested against a real Redis.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -61,6 +71,7 @@ jobs:
         run: npm test
         env:
           TEST_ADMIN_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+          TEST_REDIS_URL: redis://localhost:6379
 
   e2e:
     # Accessibility (axe), copy rules and public pages against a production build.
@@ -96,7 +107,7 @@ jobs:
       - name: Install the test browser
         run: npx playwright install --with-deps chromium
 
-      - name: End-to-end tests (builds the app)
+      - name: End-to-end tests (builds the app; includes npm run check:headers)
         run: npm run test:e2e
         env:
           TEST_ADMIN_DATABASE_URL: postgresql://postgres@localhost:5432/postgres

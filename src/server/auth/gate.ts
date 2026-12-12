@@ -23,6 +23,18 @@ export const GATE_RULES: readonly GateRule[] = [
   { prefix: "/ops", roles: ["ADMIN", "REPRESENTATIVE"], hidden: true },
   { prefix: "/practitioner", roles: ["PRACTITIONER"], hidden: false },
   { prefix: "/account", roles: ["CUSTOMER"], hidden: false },
+  // Part 11: signed-in pages for every role are gated here too, so they answer
+  // with a real redirect before any rendering.
+  {
+    prefix: "/security",
+    roles: ["ADMIN", "REPRESENTATIVE", "PRACTITIONER", "CUSTOMER"],
+    hidden: false,
+  },
+  {
+    prefix: "/login/continue",
+    roles: ["ADMIN", "REPRESENTATIVE", "PRACTITIONER", "CUSTOMER"],
+    hidden: false,
+  },
 ];
 
 export function gateRuleFor(pathname: string): GateRule | null {

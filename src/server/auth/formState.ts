@@ -8,6 +8,8 @@ export interface FormState {
   recoveryCodes?: string[];
   /** Non-secret values to put back in the form after an error (never passwords or codes). */
   values?: Record<string, string>;
+  /** Part 11: the next attempt must include the Turnstile check (sign-in after failures). */
+  botCheck?: boolean;
 }
 
 export const IDLE: FormState = { status: "idle" };

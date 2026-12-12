@@ -10,6 +10,7 @@ import { z } from "zod";
 import { getRequestContext } from "@/server/auth/context";
 import { assertTrustedRouteRequest } from "@/server/auth/csrf";
 import { ValidationError } from "@/server/errors";
+import { readLimitedText } from "@/server/http/body";
 import { checkCoverage } from "@/server/repositories/coverage";
 import { RateLimitedError, enforceRateLimit } from "@/server/security/rateLimit";
 
@@ -29,8 +30,9 @@ export async function POST(request: Request) {
   if (!assertTrustedRouteRequest(request)) return reply({ error: "forbidden" }, 403, ctx.requestId);
   try {
     await enforceRateLimit("coverageCheck", ctx.ipHash);
-    const text = await request.text();
-    if (text.length > 200) throw new ValidationError(new z.ZodError([]));
+    const text = await readLimitedText(request, 200).catch(() => {
+      throw new ValidationError(new z.ZodError([]));
+    });
     let json: unknown;
     try {
       json = JSON.parse(text);
@@ -46,7 +48,17 @@ export async function POST(request: Request) {
       return reply({ error: "invalid", message: "Enter a 6-digit pin code." }, 400, ctx.requestId);
     }
     if (err instanceof RateLimitedError) {
-      return reply({ error: "rate_limited", message: err.message }, 429, ctx.requestId);
+      return NextResponse.json(
+        { error: "rate_limited", message: err.message },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE,
+            "Retry-After": String(err.retryAfterSeconds),
+            ...(ctx.requestId ? { "x-request-id": ctx.requestId } : {}),
+          },
+        },
+      );
     }
     console.error(
       `[coverage-check] ${err instanceof Error ? err.name : "unknown"} request=${ctx.requestId ?? "-"}`,

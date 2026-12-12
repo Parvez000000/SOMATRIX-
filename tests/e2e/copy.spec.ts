@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, TURNSTILE_ORIGIN } from "./fixtures";
 
 import { ALL_PUBLIC_PAGES, BANNED } from "./pages";
 
@@ -35,14 +35,17 @@ test.describe("copy and anti-template rules", () => {
     });
   }
 
-  test("no third-party requests: fonts and scripts are served by the site", async ({
+  test("no third-party requests except Turnstile: fonts and scripts are served by the site", async ({
     page,
     baseURL,
   }) => {
     const origin = new URL(baseURL!).origin;
     const external: string[] = [];
     page.on("request", (r) => {
-      if (!r.url().startsWith(origin) && !r.url().startsWith("data:")) external.push(r.url());
+      const url = r.url();
+      // Cloudflare Turnstile (Part 11) is the only allowed third party.
+      if (url.startsWith(`${TURNSTILE_ORIGIN}/`)) return;
+      if (!url.startsWith(origin) && !url.startsWith("data:")) external.push(url);
     });
     for (const path of ALL_PUBLIC_PAGES) await page.goto(path, { waitUntil: "networkidle" });
     expect(external).toEqual([]);

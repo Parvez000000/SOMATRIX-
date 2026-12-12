@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test, type TestInfo } from "@playwright/test";
+import { expect, fakeTurnstile, type Page, test, type TestInfo, withTestIp } from "./fixtures";
 
 /** The one sentence the received page must say. "confirmed" may appear only inside it. */
 const NOT_CONFIRMED =
@@ -149,7 +149,9 @@ test.describe("request form", () => {
     page,
     browser,
   }) => {
-    const fresh = await browser.newPage();
+    const freshContext = await browser.newContext(withTestIp());
+    await fakeTurnstile(freshContext);
+    const fresh = await freshContext.newPage();
     await fresh.goto("/track");
     await fresh.getByLabel("Request reference").fill("SOM-ABCDE-12345");
     await fresh.getByLabel("Mobile number").fill("9876543210");
@@ -159,7 +161,7 @@ test.describe("request form", () => {
         "We could not find a request with that reference and mobile number. Please check both and try again.",
       ),
     ).toBeVisible();
-    await fresh.close();
+    await freshContext.close();
     expect(page).toBeTruthy();
   });
 

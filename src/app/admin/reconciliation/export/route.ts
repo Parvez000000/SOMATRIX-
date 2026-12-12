@@ -6,6 +6,8 @@
 import { getRequestContext } from "@/server/auth/context";
 import { getActor } from "@/server/auth/session";
 import { can, SYSTEM } from "@/server/authz/can";
+import { ValidationError } from "@/server/errors";
+import { serverErrorResponse } from "@/server/http/responses";
 import { exportCompletedVisitsCsv } from "@/server/repositories/adminData";
 
 const NOT_FOUND = () =>
@@ -23,7 +25,22 @@ export async function GET(request: Request): Promise<Response> {
     to: url.searchParams.get("to") || undefined,
   };
   const ctx = await getRequestContext();
-  const { filename, csv } = await exportCompletedVisitsCsv(actor, range, ctx);
+  let result: { filename: string; csv: string };
+  try {
+    result = await exportCompletedVisitsCsv(actor, range, ctx);
+  } catch (err) {
+    if (err instanceof ValidationError) {
+      return new Response(JSON.stringify({ error: "invalid" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
+    console.error(
+      `[reconciliation export] ${err instanceof Error ? err.name : "unknown"} request=${ctx.requestId ?? "-"}`,
+    );
+    return serverErrorResponse(ctx);
+  }
+  const { filename, csv } = result;
   return new Response(csv, {
     status: 200,
     headers: {

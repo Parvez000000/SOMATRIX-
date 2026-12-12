@@ -12,7 +12,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 8: Practitioner portal and visit completion
 - [x] Part 9: Receipts, feedback, follow-up, privacy rights
 - [x] Part 10: Input safety
-- [ ] Part 11: API hardening
+- [x] Part 11: API hardening
 - [ ] Part 12: Config and deployment hardening
 - [ ] Part 13: Dependencies
 - [ ] Part 14: Security audit
@@ -201,18 +201,44 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 10: malformed tracking lookups (characters a reference or mobile cannot have) answer the same generic "not
   found" as a wrong code.
 
+- Part 11: inventory in docs/API_INVENTORY.md; headers, rate limits and Turnstile in docs/SECURITY_HEADERS.md.
+- Part 11: the proxy now checks server action calls against `src/server/http/actionAccess.ts` before Next.js runs
+  them (401 without a session, 404 for the wrong role or an unknown action id), using the build's
+  `server-reference-manifest.json`. Without JavaScript a form posts without the action header and only the
+  action's own checks apply.
+- Part 11: limits as specified. Additions: `loginFailure` (counts failed sign-ins per IP; 3 in 15 minutes turns on
+  Turnstile for sign-in), `mfa` 10 per 15 minutes per IP, `passwordResetIp` and `verificationResendIp` 20 an hour
+  per IP beside the per-email limits, `bookingStep` 60 an hour per IP, `receipt` 30 an hour per IP, `dataExport`
+  5 an hour per IP. Change requests count per booking (its reference). Staff actions have no limit of their own.
+- Part 11: the login limit is one key for IP + email together (the old separate IP and email keys are gone).
+- Part 11: Redis is spoken to directly (RESP over TCP/TLS, or Upstash REST over https) with no new dependency.
+  If Redis is down, limits fall back to Postgres rather than failing open.
+- Part 11: new env TRUSTED_IP_HEADER (required outside development), TRUSTED_PROXY_HOPS, RATE_LIMIT_REDIS_TOKEN
+  (for Upstash REST), CORS_ALLOWED_ORIGINS (unused today), TURNSTILE_VERIFY_URL (development/tests only). Staging
+  must now use https, like production.
+- Part 11: before Part 11, the client IP was read from the first X-Forwarded-For entry, which a client can set.
+  Audit-log IP hashes from earlier parts may therefore be unreliable.
+- Part 11: `/security` and `/login/continue` joined the proxy gate (any role) so they redirect before rendering.
+  In gated customer and practitioner areas, a request that is not a page load (a receipt PDF download, a script)
+  gets 401 instead of a redirect.
+- Part 11: the CSP allows one inline React script by hash (see docs/SECURITY_HEADERS.md). upgrade-insecure-requests
+  is sent only when APP_URL is https.
+- Part 11: no endpoint accepts a page size from the client, so "maximum page size" is met by the fixed server caps.
+- Part 11: the 3-a-day per mobile limit is reached before the existing "3 open requests per mobile" rule on the same
+  day; both stay.
+- Part 11: the e2e tests run Turnstile with Cloudflare's public test site key, a stand-in widget served from
+  challenges.cloudflare.com (so the browser enforces the CSP) and a local siteverify stand-in
+  (scripts/e2e/turnstile-stub.mjs). The real widget has not been tried in this environment (Cloudflare is not
+  reachable from it); try the booking form once with real keys on staging.
+
 ## TODOs
 
 - Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
-- Part 12: set NEXT_TELEMETRY_DISABLED=1 in deployment (already set in CI), and add security headers (CSP, HSTS, etc.).
+- Part 12: set NEXT_TELEMETRY_DISABLED=1 in deployment (already set in CI). (Security headers were done in Part 11.)
 - CI uses secretlint only; consider adding gitleaks (full git history scan) in CI. Locally the hook prefers gitleaks when installed.
 - Founders to provide NEXT_PUBLIC_SUPPORT_PHONE and NEXT_PUBLIC_SUPPORT_EMAIL (listed in docs/PLACEHOLDERS.md).
 - Part 2: a job to re-encrypt rows still on a retired key (key rotation step 3 in docs/DATABASE.md).
 - Part 2: add a CI check for schema drift (`prisma migrate diff` against a shadow database).
-- Part 11: implement `verifyBotCheck` (Turnstile) in `src/lib/providers/botCheck.ts` and render the widget on
-  `/book` (the booking service already calls it and the form already accepts `botCheckToken`).
-- Part 11: replace the `rateLimit(tier, key)` stub in `src/server/security/rateLimit.ts` with the Redis
-  implementation (it is already called on login, signup, reset, verification resend, invitation acceptance and 2FA).
 - Part 9: privacy notice text exists as a NEEDS LEGAL REVIEW placeholder at `/privacy`; bump `PRIVACY_NOTICE_VERSION` when the reviewed text lands.
 - Restyle the auth forms in `src/components/forms` and the account `PageShell` with the `src/components/ui` design (not done in Part 6).
 - Founders: add real, consented photos for the photo slots (docs/PLACEHOLDERS.md).
@@ -232,5 +258,10 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   hand for now.
 - Part 7 follow-up: a success message disappears when its step leaves the "Next steps" list after the page
   refreshes; the status line and history show the result.
-- Part 12: CSP must allow `img-src data:` for the 2FA QR image (Part 10).
+- Founders: confirm adding `preload` to HSTS (Part 11 leaves it out; preloading is hard to undo).
+- Part 12: set TRUSTED_IP_HEADER for the chosen host (for example cf-connecting-ip behind Cloudflare), create the
+  production Redis (Upstash, India region if offered) and real Turnstile keys, then run `npm run check:headers`
+  against the live site and scan it with securityheaders.com and the Mozilla Observatory (docs/SECURITY_HEADERS.md).
+- Part 11 follow-up: a signed-in customer whose session expires and then submits a form gets the generic error page
+  (the proxy answers the server action with 401) instead of the sign-in page.
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".

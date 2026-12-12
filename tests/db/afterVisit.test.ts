@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { clearRateLimitHits } from "@/server/repositories/rateLimitStore";
 import { env } from "@/lib/env";
 import { createTrackingGrant } from "@/lib/security/trackingGrant";
 import { GUEST, type Actor } from "@/server/authz/actor";
@@ -213,6 +214,7 @@ describe.runIf(dbAvailable)("after the visit and privacy rights (Part 9)", () =>
       ).rejects.toThrow(ValidationError);
 
       await leaveFeedback(s.customer.actor, { bookingId: s.bookingId }, input);
+      await clearRateLimitHits(); // Part 11: 5 an hour per IP; this test is about the one-feedback rule.
       await expect(
         leaveFeedback(s.customer.actor, { bookingId: s.bookingId }, input),
       ).rejects.toThrow(/already have your feedback/);

@@ -42,15 +42,27 @@ const LOGIN_FAILED =
   "The email or password is not right, or the account is locked for a short time after too many attempts. " +
   "Please check and try again, or reset your password.";
 
+const LOGIN_BOT_CHECK = "Please also complete the security check below.";
+
 export async function loginAction(_prev: FormState, form: FormData): Promise<FormState> {
   const ctx = await getRequestContext();
   let target: string;
   try {
     await assertSameOrigin();
-    const { next, ...creds } = formToObject(form, ["email", "password", "next"]);
-    const res = await login(creds, ctx, { previousToken: await getSessionToken() });
+    const { next, botCheckToken, ...creds } = formToObject(form, [
+      "email",
+      "password",
+      "next",
+      "botCheckToken",
+    ]);
+    const res = await login(creds, ctx, { previousToken: await getSessionToken(), botCheckToken });
     if (!res.ok) {
-      return { status: "error", message: LOGIN_FAILED, values: echoFields(form, ["email"]) };
+      return {
+        status: "error",
+        message: res.botCheck ? `${LOGIN_FAILED} ${LOGIN_BOT_CHECK}` : LOGIN_FAILED,
+        values: echoFields(form, ["email"]),
+        botCheck: res.botCheck,
+      };
     }
     await setSessionCookie(res.token, res.expiresAt);
     target =
@@ -132,10 +144,15 @@ export async function signupAction(_prev: FormState, form: FormData): Promise<Fo
   const ctx = await getRequestContext();
   try {
     await assertSameOrigin();
-    await signUpCustomer(
-      formToObject(form, ["name", "email", "password", "mobile", "privacyConsent"]),
-      ctx,
-    );
+    const { botCheckToken, ...input } = formToObject(form, [
+      "name",
+      "email",
+      "password",
+      "mobile",
+      "privacyConsent",
+      "botCheckToken",
+    ]);
+    await signUpCustomer(input, ctx, new Date(), botCheckToken);
     return { status: "ok" };
   } catch (err) {
     return {
