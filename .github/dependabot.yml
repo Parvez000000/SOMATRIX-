@@ -1,0 +1,42 @@
+# Part 13: weekly dependency updates. Each pull request runs the full CI
+# (audit gate, knip, lint, typecheck, unit/DB tests, e2e, release checks).
+# Versions stay exact (.npmrc save-exact). See docs/DEPENDENCIES.md.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    labels:
+      - dependencies
+    groups:
+      # Patch and minor updates arrive together; majors come one per pull
+      # request so each can be read and tested on its own.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Node types follow the Node major in package.json "engines".
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    labels:
+      - dependencies
+    groups:
+      actions:
+        patterns:
+          - "*"
