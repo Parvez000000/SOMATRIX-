@@ -55,8 +55,9 @@ async function sessionFor(role: Role): Promise<string> {
 
 const someUuid = () => randomUUID();
 const fill = (path: string) => path.replace(/\[index\]/g, "0").replace(/\[[^\]]+\]/g, someUuid);
-const wrongRoleFor = (access: string): Role | null =>
-  ROLES.find((r) => !access.split(", ").includes(r)) ?? null;
+/** Part 14: every role outside the row's access list, not only the first (REPRESENTATIVE vs ADMIN-only rows). */
+const wrongRolesFor = (access: string): Role[] =>
+  ROLES.filter((r) => !access.split(", ").includes(r));
 const isRoleList = (access: string) => /^[A-Z]+(, [A-Z]+)*$/.test(access);
 
 /** Server action id -> name and the page paths that host it, from the build's manifest. */
@@ -125,8 +126,8 @@ test.describe("API inventory walk", () => {
         const wrong = await send({ Authorization: `Bearer ${"x".repeat(48)}` });
         expect(wrong.status(), `${r.path} with a wrong CRON_SECRET`).toBe(404);
       }
-      const role = isRoleList(r.access) ? wrongRoleFor(r.access) : "ADMIN";
-      if (role) {
+      const roles: Role[] = isRoleList(r.access) ? wrongRolesFor(r.access) : ["ADMIN"];
+      for (const role of roles) {
         const res = await send({ Cookie: `${COOKIE}=${sessions.get(role)}` });
         expect(REFUSED, `${r.method} ${r.path} as ${role}`).toContain(res.status());
       }
@@ -142,10 +143,11 @@ test.describe("API inventory walk", () => {
       const anonymous = await callAction(request, baseURL!, path, host!.id);
       expect(REFUSED, `${a.name} without a session (${path})`).toContain(anonymous.status());
       if (isRoleList(a.access)) {
-        const role = wrongRoleFor(a.access)!;
-        for (const p of host!.paths) {
-          const res = await callAction(request, baseURL!, p, host!.id, sessions.get(role));
-          expect(REFUSED, `${a.name} as ${role} (${p})`).toContain(res.status());
+        for (const role of wrongRolesFor(a.access)) {
+          for (const p of host!.paths) {
+            const res = await callAction(request, baseURL!, p, host!.id, sessions.get(role));
+            expect(REFUSED, `${a.name} as ${role} (${p})`).toContain(res.status());
+          }
         }
       }
     }
@@ -172,12 +174,13 @@ test.describe("API inventory walk", () => {
         expect(anonymous.headers()["location"]).toMatch(/^\/login\?next=/);
       }
       if (isRoleList(p.access)) {
-        const role = wrongRoleFor(p.access)!;
-        const res = await request.get(path, {
-          headers: { Cookie: `${COOKIE}=${sessions.get(role)}` },
-          maxRedirects: 0,
-        });
-        expect(res.status(), `${p.path} as ${role}`).toBe(404);
+        for (const role of wrongRolesFor(p.access)) {
+          const res = await request.get(path, {
+            headers: { Cookie: `${COOKIE}=${sessions.get(role)}` },
+            maxRedirects: 0,
+          });
+          expect(res.status(), `${p.path} as ${role}`).toBe(404);
+        }
       }
     }
   });

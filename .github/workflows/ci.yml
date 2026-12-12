@@ -120,9 +120,18 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: End-to-end tests (builds the app; includes npm run check:headers)
-        run: npm run test:e2e
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:e2e 2>&1 | tee e2e-output.log
         env:
           TEST_ADMIN_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+
+      # Part 14: the app's own log lines from the whole e2e run must hold no
+      # passwords, tokens, mobile numbers, addresses or health text.
+      - name: Server logs carry no personal or secret data
+        if: always()
+        run: npm run check:logs -- e2e-output.log
 
   release-checks:
     # Part 12: a staging-mode production build with throwaway secrets. The

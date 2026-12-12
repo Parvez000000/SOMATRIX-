@@ -1,5 +1,5 @@
 -- Row-level privileges for the app role. Idempotent. Run as somatrix_migrator
--- after every `prisma migrate deploy` (npm run db:grants does both).
+-- after every `prisma migrate deploy` (npm run db:migrate does both).
 
 GRANT USAGE ON SCHEMA public TO somatrix_app;
 
@@ -19,3 +19,6 @@ REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM somatri
 -- Part 9: erasing the encrypted staff notes of a booking's history goes through this
 -- owner function (the app still cannot UPDATE BookingEvent itself).
 GRANT EXECUTE ON FUNCTION somatrix_erase_booking_event_notes(uuid) TO somatrix_app;
+
+-- Part 14: the wet cupping CHECK constraint calls this (it only reads its argument).
+GRANT EXECUTE ON FUNCTION somatrix_is_wet_cupping(text) TO somatrix_app;

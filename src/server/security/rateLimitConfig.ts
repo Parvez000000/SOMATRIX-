@@ -29,6 +29,11 @@ export const RATE_LIMITS = {
   loginFailure: { limit: 1000, windowMs: 15 * MINUTE, per: "IP" },
   /** Second step of staff sign-in (2FA codes, enrolment, recovery codes). */
   mfa: { limit: 10, windowMs: 15 * MINUTE, per: "IP" },
+  /**
+   * Part 14 (finding F-02): signed-in password change, per account. Stops someone
+   * holding a stolen session from guessing the current password without limit.
+   */
+  passwordChange: { limit: 5, windowMs: 15 * MINUTE, per: "account" },
   signup: { limit: 5, windowMs: HOUR, per: "IP" },
   passwordReset: { limit: 3, windowMs: HOUR, per: "email" },
   /** A looser IP limit beside the per-email one, so one IP cannot spray many addresses. */

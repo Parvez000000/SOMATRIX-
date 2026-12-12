@@ -330,7 +330,7 @@ export async function anonymiseForDataRequest(
         ...(dr.bookingId ? [{ id: dr.bookingId }] : []),
       ],
     },
-    select: { id: true, status: true, referenceCode: true },
+    select: { id: true, status: true, referenceCode: true, contactMobileE164: true },
   });
   const open = bookings.filter((b) => !(FINISHED as readonly string[]).includes(b.status));
   if (open.length) {
@@ -341,8 +341,35 @@ export async function anonymiseForDataRequest(
   }
   const ids = bookings.map((b) => b.id);
 
+  // Part 14 (finding F-04): contact form messages sent from the requester's own
+  // mobile number or email address are personal data too. Matched only on the
+  // identifiers already tied to this request (the account and its bookings).
+  const account = dr.userId
+    ? await db.user.findUnique({
+        where: { id: dr.userId },
+        select: { email: true, mobileE164: true },
+      })
+    : null;
+  const mobiles = [
+    ...new Set(
+      [account?.mobileE164, ...bookings.map((b) => b.contactMobileE164)].filter(
+        (m): m is string => typeof m === "string" && m.length > 0,
+      ),
+    ),
+  ];
+  const emails = account?.email ? [account.email] : [];
+
   await db.$transaction(async (tx) => {
     await eraseSensitive(tx, ids, now);
+    const contactMatch = [
+      ...(mobiles.length ? [{ mobileE164: { in: mobiles } }] : []),
+      ...(emails.length ? [{ email: { in: emails, mode: "insensitive" as const } }] : []),
+    ];
+    // Deleted outright: a message keeps no record anyone needs, and the table
+    // requires a mobile number or an email on every row.
+    const contactMessages = contactMatch.length
+      ? await tx.contactMessage.deleteMany({ where: { OR: contactMatch } })
+      : { count: 0 };
     await tx.booking.updateMany({
       where: { id: { in: ids } },
       data: { contactName: REMOVED_NAME, contactMobileE164: null, anonymisedAt: now },
@@ -395,7 +422,11 @@ export async function anonymiseForDataRequest(
       action: "dataRequest.anonymise",
       targetType: "DataRequest",
       targetId: dataRequestId,
-      metadata: { bookings: ids.length, account: dr.userId !== null },
+      metadata: {
+        bookings: ids.length,
+        account: dr.userId !== null,
+        contactMessages: contactMessages.count,
+      },
       requestId: ctx.requestId,
       ipHash: ctx.ipHash,
     });

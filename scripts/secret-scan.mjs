@@ -9,6 +9,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const files = process.argv.slice(2).filter((f) => existsSync(f));
 
@@ -33,8 +34,17 @@ if (hasGitleaks) {
 if (files.length === 0) process.exit(0);
 
 console.log(`[secret-scan] gitleaks not installed; secretlint: scanning ${files.length} file(s)`);
-const bin = process.platform === "win32" ? "npx.cmd" : "npx";
-const { ok } = run(bin, ["--no-install", "secretlint", "--maskSecrets", ...files]);
+// Run secretlint's own script with this Node binary. Spawning `npx.cmd` with
+// shell:false fails on Windows (Node refuses to run .cmd files without a
+// shell, EINVAL), and a shell would re-parse the file names. Part 14.
+const secretlintBin = fileURLToPath(
+  new URL("../node_modules/secretlint/bin/secretlint.js", import.meta.url),
+);
+if (!existsSync(secretlintBin)) {
+  console.error("[secret-scan] secretlint is not installed. Run npm ci, then commit again.");
+  process.exit(1);
+}
+const { ok } = run(process.execPath, [secretlintBin, "--maskSecrets", "--", ...files]);
 if (!ok) {
   console.error("[secret-scan] Possible secret found. Commit blocked. Remove it and try again.");
   process.exit(1);

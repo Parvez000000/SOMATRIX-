@@ -66,8 +66,10 @@ Open bookings must be finished or cancelled first. Then, in one transaction:
   SUSPENDED, sessions and tokens deleted. Data request details are cleared.
 - Kept (NEEDS LEGAL REVIEW): reference, dates, status, service, fee, payment, charges, consent
   records, status history and the audit log.
-- Not covered automatically: contact messages from the same person, and guest bookings made with the
-  same mobile number but not linked to the account. The admin handles those by hand.
+- Part 14: contact form messages sent from the account's email or mobile number, or from the mobile number
+  of the bookings being erased, are deleted in the same step.
+- Not covered automatically: guest bookings made with the same mobile number but not linked to the account
+  (audit finding F-06, needs a legal decision on identity checks). The admin handles those by hand.
 
 ## Retention job
 

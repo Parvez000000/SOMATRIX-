@@ -300,8 +300,15 @@ test.describe("input safety: attack corpus", () => {
     await expect(a.locator("main")).toContainText("<img src=x onerror=window.__xss=4>");
     await assertInert(a, "admin feedback");
 
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-    const csvRes = await a.request.get(`/admin/reconciliation/export?from=${today}&to=${today}`);
+    // From yesterday: the visit was completed an hour ago, which is yesterday in
+    // India between midnight and 1 am (Part 14: this failed at 00:50 IST).
+    const istDate = (d: Date) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+    const today = istDate(new Date());
+    const yesterday = istDate(new Date(Date.now() - 86_400_000));
+    const csvRes = await a.request.get(
+      `/admin/reconciliation/export?from=${yesterday}&to=${today}`,
+    );
     expect(csvRes.status()).toBe(200);
     const csv = await csvRes.text();
     expect(csv).toContain(`"'=HYPERLINK(""https://example.com"",""pay"")"`);
