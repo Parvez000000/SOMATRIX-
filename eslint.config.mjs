@@ -120,6 +120,12 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Part 12: no console.log of data in the app. Server code logs a short
+    // tag, an error class name and the request id with console.warn/error.
+    files: ["src/**"],
+    rules: { "no-console": ["error", { allow: ["warn", "error"] }] },
+  },
+  {
     // Files that are allowed to touch process.env / the raw schema.
     files: [
       "src/lib/env.ts",

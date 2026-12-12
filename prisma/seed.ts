@@ -106,6 +106,7 @@ async function main() {
       const email = `sample-practitioner-${n}@example.invalid`;
       const user = await prisma.user.upsert({
         where: { email },
+        // launch-content-allow: sample-practitioner (development databases only, see the APP_ENV check above)
         create: { email, name: `Sample Practitioner ${n}`, role: "PRACTITIONER", status: "ACTIVE" },
         update: {},
       });
@@ -113,7 +114,7 @@ async function main() {
         where: { userId: user.id },
         create: {
           userId: user.id,
-          displayName: `Sample Practitioner ${n}`,
+          displayName: `Sample Practitioner ${n}`, // launch-content-allow: sample-practitioner
           bio: "Development-only sample record. Not a real person.",
           status: "VERIFIED",
           identityVerifiedAt: new Date(),

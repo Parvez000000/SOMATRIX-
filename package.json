@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run check:env && npm run check:launch-content",
     "build": "next build",
+    "postbuild": "npm run check:bundle",
     "start": "next start",
     "lint": "eslint --max-warnings=0 && node scripts/check-unsafe-sql.mjs",
     "lint:sql": "node scripts/check-unsafe-sql.mjs",
@@ -25,7 +27,11 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "create-admin": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/create-admin.ts",
-    "check:headers": "node scripts/check-headers.mjs"
+    "check:headers": "node scripts/check-headers.mjs",
+    "check:env": "node --import tsx scripts/check-env.ts",
+    "check:bundle": "node --import tsx scripts/check-bundle.ts",
+    "check:exposed": "node scripts/check-exposed.mjs",
+    "check:launch-content": "node --import tsx scripts/check-launch-content.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { Metadata, Viewport } from "next";
 
 import { env } from "@/lib/env";

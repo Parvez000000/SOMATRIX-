@@ -9,6 +9,8 @@
  * (Part 11). Changes state, so POST only. Answers 404 to anything
  * unauthenticated so the endpoint does not advertise itself.
  */
+import "server-only";
+
 import { NextResponse } from "next/server";
 
 import { env } from "@/lib/env";

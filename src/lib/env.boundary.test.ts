@@ -34,4 +34,63 @@ describe("server env boundary", () => {
     });
     expect(offenders).toEqual([]);
   });
+
+  // Part 12: every module that reads secrets marks itself server-only, so
+  // the build fails if it is ever pulled into a browser bundle.
+  it("every module that imports the server env imports server-only itself", () => {
+    const offenders = sourceFiles(root).filter((file) => {
+      const code = readFileSync(file, "utf8");
+      const readsEnv = /from\s+["'](@\/lib\/env|\.\/env|\.\.\/env)["']/.test(code);
+      return readsEnv && !/^import ["']server-only["'];$/m.test(code);
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it("only the env modules and instrumentation read process.env", () => {
+    const allowed = new Set([
+      "lib/env.ts",
+      "lib/env.schema.ts",
+      "lib/public-env.ts",
+      "instrumentation.ts",
+    ]);
+    const offenders = sourceFiles(root)
+      .filter((file) => !file.includes(`${join("src", "generated")}`))
+      .filter((file) =>
+        /process\.env\b/.test(readFileSync(file, "utf8").replace(/^\s*(\*|\/\/).*$/gm, "")),
+      )
+      .map((file) =>
+        file
+          .slice(root.length + 1)
+          .split("\\")
+          .join("/"),
+      )
+      .filter((rel) => !allowed.has(rel));
+    expect(offenders).toEqual([]);
+  });
+
+  it("no client component imports a server-only module", () => {
+    const resolve = (spec: string): string | null => {
+      const base = join(root, spec.slice(2));
+      for (const ext of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+        try {
+          if (statSync(base + ext).isFile()) return base + ext;
+        } catch {
+          // try the next extension
+        }
+      }
+      return null;
+    };
+    const offenders: string[] = [];
+    for (const file of sourceFiles(root)) {
+      const code = readFileSync(file, "utf8");
+      if (!/^\s*["']use client["']/.test(code)) continue;
+      for (const m of code.matchAll(/from\s+["'](@\/[^"']+)["']/g)) {
+        const target = resolve(m[1]!);
+        if (target && /^import ["']server-only["'];$/m.test(readFileSync(target, "utf8"))) {
+          offenders.push(`${file} -> ${m[1]}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });

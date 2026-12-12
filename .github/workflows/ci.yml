@@ -61,6 +61,9 @@ jobs:
       - name: Secret scan
         run: npm run secret-scan:all
 
+      - name: Environment template audit (.env.example against src/lib/env.ts)
+        run: npm run check:env
+
       - name: Lint (includes the unsafe raw SQL ban)
         run: npm run lint
 
@@ -111,3 +114,72 @@ jobs:
         run: npm run test:e2e
         env:
           TEST_ADMIN_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+
+  release-checks:
+    # Part 12: a staging-mode production build with throwaway secrets. The
+    # build runs check:env and check:launch-content first (prebuild; staging
+    # may bypass placeholders only with ALLOW_PLACEHOLDER_CONTENT=true) and
+    # check:bundle after (postbuild). check:exposed then starts the build.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # The proxy's rate limiter needs a store; there is no database here.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Throwaway staging environment (random values, this job only)
+        run: |
+          r() { openssl rand -base64 48 | tr -d '\n'; }
+          h() { openssl rand -hex "$1"; }
+          put() { echo "::add-mask::$2"; echo "$1=$2" >> "$GITHUB_ENV"; }
+          put SESSION_SECRET "$(r)"
+          put PASSWORD_PEPPER "$(r)"
+          put CRON_SECRET "$(r)"
+          put FIELD_ENCRYPTION_KEY "$(openssl rand -base64 32 | tr -d '\n')"
+          put DATABASE_URL "postgresql://somatrix_app:$(h 16)@127.0.0.1:5432/somatrix_ci?sslmode=verify-full"
+          put EMAIL_API_KEY "$(h 20)"
+          put STORAGE_ACCESS_KEY "$(h 12)"
+          put STORAGE_SECRET_KEY "$(r)"
+          put TURNSTILE_SECRET_KEY "$(r)"
+          {
+            echo "APP_ENV=staging"
+            echo "APP_URL=https://staging.somatrix.invalid"
+            echo "FIELD_ENCRYPTION_KEY_ID=ci"
+            echo "EMAIL_FROM=SOMATRIX <no-reply@somatrix.invalid>"
+            echo "STORAGE_ENDPOINT=https://storage.somatrix.invalid"
+            echo "STORAGE_BUCKET=ci-bucket"
+            echo "RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379"
+            echo "NEXT_PUBLIC_SUPPORT_PHONE=+91 11 0000 0000"
+            echo "NEXT_PUBLIC_SUPPORT_EMAIL=support@somatrix.invalid"
+            echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAAAAAAci$(h 6)"
+            echo "TRUSTED_IP_HEADER=x-forwarded-for"
+            echo "ALLOW_PLACEHOLDER_CONTENT=true"
+          } >> "$GITHUB_ENV"
+
+      - name: Content still to replace before launch (report only)
+        run: npm run check:launch-content -- --report
+
+      - name: Build (check:env + check:launch-content before, check:bundle after)
+        run: npm run build
+
+      - name: check:exposed (starts the build and requests sensitive paths)
+        run: npm run check:exposed

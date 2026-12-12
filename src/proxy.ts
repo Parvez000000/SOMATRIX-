@@ -16,6 +16,8 @@
  *   6. security headers on the response, with a per-request CSP nonce that
  *      Next.js applies to its own scripts (docs/SECURITY_HEADERS.md).
  */
+import "server-only";
+
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest, NextResponse } from "next/server";

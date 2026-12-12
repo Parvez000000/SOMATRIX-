@@ -26,6 +26,7 @@ real, consented content before launch. Do not invent data (see CLAUDE.md).
 | Receipts: GST details and invoice rules                                                                  | Confirm with an accountant whether receipts must be tax invoices        | NEEDS CONFIRMATION                      | Open     |
 | Setting `retentionDaysSensitive` (unset) and what a deletion keeps                                       | Retention period and records to keep, from legal advice                 | NEEDS LEGAL REVIEW                      | Open     |
 | `prisma/seed.ts` "Sample Practitioner 1/2"                                                               | Development only (APP_ENV=development). Never in staging or production  | Named "Sample Practitioner"             | Dev only |
+| `public/.well-known/security.txt` Contact (Part 12)                                                      | A real security contact mailbox; renew `Expires` every year             | NEEDS CONFIRMATION                      | Open     |
 
 ## Photo slots
 

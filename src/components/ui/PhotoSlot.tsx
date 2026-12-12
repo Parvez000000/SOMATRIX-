@@ -76,6 +76,7 @@ export function PhotoSlot({
         </svg>
       </div>
       <figcaption className="flex items-baseline justify-between gap-3 px-1 pt-2.5 text-sm text-muted">
+        {/* launch-content-allow: photo-placeholder (shown only for a slot without a photo; the gate checks photoSlots.ts) */}
         <span className="font-semibold">Photo to be added</span>
         <span className="sr-only">: {slot.alt}</span>
       </figcaption>

@@ -20,8 +20,26 @@ function createClient(): PrismaClient {
     max: 10,
     connectionTimeoutMillis: 10_000,
   });
-  // Query logging stays off: queries can carry personal data.
-  return new PrismaClient({ adapter, log: ["warn", "error"] });
+  // Part 12: only warnings and errors, and only what cannot carry personal
+  // data. Query logging stays off (queries and their parameters can hold
+  // addresses, mobile numbers and health text). Error messages can quote a
+  // query's arguments, so they are reduced to the target and error code.
+  const client = new PrismaClient({
+    adapter,
+    errorFormat: "minimal",
+    log: [
+      { emit: "event", level: "warn" },
+      { emit: "event", level: "error" },
+    ],
+  });
+  client.$on("warn", (e) => console.warn(`[prisma] warning target=${safeTarget(e.target)}`));
+  client.$on("error", (e) => console.error(`[prisma] error target=${safeTarget(e.target)}`));
+  return client;
+}
+
+/** A Prisma log target is a component name such as "query" or "engine"; never print anything else. */
+export function safeTarget(target: unknown): string {
+  return typeof target === "string" && /^[\w.:-]{1,40}$/.test(target) ? target : "unknown";
 }
 
 export const db: PrismaClient = globalForPrisma.somatrixPrisma ?? createClient();

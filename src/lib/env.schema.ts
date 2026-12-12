@@ -249,6 +249,57 @@ const providerShape = {
 const providersRequired = z.object(providerShape);
 const providersOptional = providersRequired.partial();
 
+/** Every variable the app reads through src/lib/env.ts (Part 12: npm run check:env). */
+export const ENV_VARIABLE_NAMES: readonly string[] = Object.freeze([
+  ...Object.keys(alwaysRequired.shape),
+  ...Object.keys(providerShape),
+]);
+
+/**
+ * Variables whose values are secrets. They must never reach the browser
+ * bundle, logs or the repository, and each deployment stage needs its own
+ * values. DATABASE_URL and RATE_LIMIT_REDIS_URL count because they carry a
+ * password. MIGRATION_DATABASE_URL is read only by prisma.config.ts.
+ */
+export const SECRET_ENV_NAMES = Object.freeze([
+  "DATABASE_URL",
+  "MIGRATION_DATABASE_URL",
+  "SESSION_SECRET",
+  "FIELD_ENCRYPTION_KEY",
+  "FIELD_ENCRYPTION_OLD_KEYS",
+  "PASSWORD_PEPPER",
+  "EMAIL_API_KEY",
+  "STORAGE_ACCESS_KEY",
+  "STORAGE_SECRET_KEY",
+  "TURNSTILE_SECRET_KEY",
+  "CRON_SECRET",
+  "RATE_LIMIT_REDIS_URL",
+  "RATE_LIMIT_REDIS_TOKEN",
+] as const);
+
+/** Variables that are not secret (configuration, flags and public values). */
+export const NON_SECRET_ENV_NAMES = Object.freeze([
+  "APP_ENV",
+  "NODE_ENV",
+  "APP_URL",
+  "FIELD_ENCRYPTION_KEY_ID",
+  "VISIT_NOTES_ENABLED",
+  "COVERAGE_MODE",
+  "STORAGE_REGION",
+  "ALLOW_PLACEHOLDER_CONTENT",
+  "TRUSTED_IP_HEADER",
+  "TRUSTED_PROXY_HOPS",
+  "CORS_ALLOWED_ORIGINS",
+  "TURNSTILE_VERIFY_URL",
+  "NEXT_PUBLIC_SITE_NAME",
+  "EMAIL_FROM",
+  "STORAGE_ENDPOINT",
+  "STORAGE_BUCKET",
+  "NEXT_PUBLIC_SUPPORT_PHONE",
+  "NEXT_PUBLIC_SUPPORT_EMAIL",
+  "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
+] as const);
+
 export type ServerEnv = z.output<typeof alwaysRequired> &
   z.output<typeof providersOptional> & {
     /** True when APP_ENV is production. */

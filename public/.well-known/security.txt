@@ -1,0 +1,6 @@
+# SOMATRIX security contact (RFC 9116).
+# NEEDS CONFIRMATION: replace the placeholder Contact address with a real mailbox
+# that the founders read, and renew Expires before that date (docs/DEPLOYMENT.md).
+Contact: mailto:security@somatrix-domain.invalid
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en, hi

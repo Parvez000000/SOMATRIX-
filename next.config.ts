@@ -11,6 +11,9 @@ const devOnlyPages = process.env.APP_ENV === "development";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Part 12: never ship or serve source maps to browsers (npm run
+  // check:bundle and check:exposed fail if a .map file appears).
+  productionBrowserSourceMaps: false,
   pageExtensions: devOnlyPages ? ["tsx", "ts", "dev.tsx"] : ["tsx", "ts"],
   cacheComponents: true,
   partialPrefetching: true,

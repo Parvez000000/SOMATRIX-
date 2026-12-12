@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { MetadataRoute } from "next";
 
 import { env } from "@/lib/env";
