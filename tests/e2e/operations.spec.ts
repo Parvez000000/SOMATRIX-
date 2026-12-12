@@ -123,7 +123,8 @@ async function step(
   const block = page.locator("main:visible details", {
     has: page.locator("summary", { hasText: summary }),
   });
-  if ((await block.getAttribute("open")) === null) await block.locator("summary").click();
+  // Only this step's own summary (a step can hold a nested <details>, such as the ineligible list).
+  if ((await block.getAttribute("open")) === null) await block.locator(":scope > summary").click();
   if (opts.fill) await opts.fill(block);
   await block
     .getByRole("button", { name: opts.submit ?? summary })

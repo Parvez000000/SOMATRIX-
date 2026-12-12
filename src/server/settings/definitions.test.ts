@@ -12,6 +12,9 @@ describe("settings", () => {
       visibilityHoursAfter: 12,
       travelBufferMinutes: 30,
       defaultVisitMinutes: 60,
+      startVisitMinutesBefore: 60,
+      startVisitHoursAfter: 2,
+      completeVisitHoursAfter: 24,
       urgentKeywords: [
         "chest pain",
         "cannot breathe",

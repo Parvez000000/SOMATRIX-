@@ -186,6 +186,13 @@ enum StaffTaskType {
   OTHER
 }
 
+/// Part 8: what a practitioner's "Raise an issue" is about.
+enum PractitionerIssueKind {
+  CANNOT_ATTEND
+  ADDRESS_PROBLEM
+  SAFETY_CONCERN
+}
+
 enum StaffTaskStatus {
   OPEN
   DONE
@@ -355,6 +362,7 @@ model Service {
   approvals         ServiceApproval[]
   requestedBookings Booking[]         @relation("RequestedService")
   finalBookings     Booking[]         @relation("FinalService")
+  deliveredBookings Booking[]         @relation("DeliveredService")
 }
 
 model Concern {
@@ -559,6 +567,10 @@ model Booking {
   visitStartedAt                 DateTime?
   completedAt                    DateTime?
   visitOutcome                   VisitOutcome?
+  /// Part 8: the practitioner's short reason for the outcome, encrypted (may mention health).
+  visitOutcomeNoteEnc            String?
+  /// Part 8: the service the practitioner delivered (one they are approved for).
+  deliveredServiceId             String?        @db.Uuid
   cancelledAt                    DateTime?
   cancelReason                   CancelReason?
   cancelledBy                    InitiatedBy?
@@ -569,6 +581,7 @@ model Booking {
   user                 User?                @relation("BookingCustomer", fields: [userId], references: [id], onDelete: SetNull)
   requestedService     Service?             @relation("RequestedService", fields: [requestedServiceId], references: [id], onDelete: Restrict)
   finalService         Service?             @relation("FinalService", fields: [finalServiceId], references: [id], onDelete: Restrict)
+  deliveredService     Service?             @relation("DeliveredService", fields: [deliveredServiceId], references: [id], onDelete: Restrict)
   concern              Concern?             @relation(fields: [concernId], references: [id], onDelete: Restrict)
   assignedPractitioner PractitionerProfile? @relation("AssignedPractitioner", fields: [assignedPractitionerId], references: [id], onDelete: Restrict)
   followUpOf           Booking?             @relation("FollowUp", fields: [followUpOfBookingId], references: [id], onDelete: SetNull)
@@ -590,6 +603,7 @@ model Booking {
   @@index([userId, createdAt])
   @@index([assignedPractitionerId, arrivalWindowStart, arrivalWindowEnd])
   @@index([contactMobileE164, createdAt])
+  @@index([deliveredServiceId])
 }
 
 /// Append-only: UPDATE and DELETE are blocked by a trigger.
@@ -664,17 +678,21 @@ model CustomerCharge {
   @@index([status])
 }
 
+/// Either a payment (amountPaise > 0, method, collectedAt) or "no payment collected"
+/// (amountPaise 0, noPaymentReason). CHECK constraint in migration 20261212120000_practitioner_portal.
 model VisitPayment {
-  id               String        @id @default(uuid()) @db.Uuid
-  bookingId        String        @unique @db.Uuid
+  id               String         @id @default(uuid()) @db.Uuid
+  bookingId        String         @unique @db.Uuid
   amountPaise      Int
-  method           PaymentMethod
-  collectedAt      DateTime
-  recordedByUserId String        @db.Uuid
+  method           PaymentMethod?
+  collectedAt      DateTime?
+  recordedByUserId String         @db.Uuid
   /// Short payment reference only (for example a UPI reference).
   note             String?
-  createdAt        DateTime      @default(now())
-  booking          Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  /// Part 8: why no payment was collected (short plain text, no health details).
+  noPaymentReason  String?
+  createdAt        DateTime       @default(now())
+  booking          Booking        @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 }
 
 /// Only used when VISIT_NOTES_ENABLED is true.
@@ -702,19 +720,21 @@ model Feedback {
 // ---------------------------------------------------------------- Operations, privacy, audit
 
 model StaffTask {
-  id             String          @id @default(uuid()) @db.Uuid
+  id             String                 @id @default(uuid()) @db.Uuid
   type           StaffTaskType
-  bookingId      String?         @db.Uuid
-  dataRequestId  String?         @db.Uuid
+  bookingId      String?                @db.Uuid
+  dataRequestId  String?                @db.Uuid
   /// Null when raised by the system.
-  raisedByUserId String?         @db.Uuid
-  status         StaffTaskStatus @default(OPEN)
+  raisedByUserId String?                @db.Uuid
+  status         StaffTaskStatus        @default(OPEN)
+  /// Part 8: set for PRACTITIONER_ISSUE tasks raised from the practitioner portal.
+  issueKind      PractitionerIssueKind?
   noteEnc        String?
-  doneByUserId   String?         @db.Uuid
+  doneByUserId   String?                @db.Uuid
   doneAt         DateTime?
-  createdAt      DateTime        @default(now())
-  booking        Booking?        @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  dataRequest    DataRequest?    @relation(fields: [dataRequestId], references: [id], onDelete: SetNull)
+  createdAt      DateTime               @default(now())
+  booking        Booking?               @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  dataRequest    DataRequest?           @relation(fields: [dataRequestId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([bookingId])

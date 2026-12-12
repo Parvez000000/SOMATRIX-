@@ -8,6 +8,7 @@ import { ActionForm } from "@/components/staff/ActionForm";
 import { Flag, StaffFrame } from "@/components/staff/StaffFrame";
 import { formatDateLong, formatIst } from "@/lib/utils/time";
 import { requireRoleOr404 } from "@/server/auth/session";
+import { ISSUE_KIND_LABELS } from "@/server/bookings/visitFlow";
 import { listCredentialAlerts } from "@/server/repositories/practitioners";
 import { listOpenStaffTasks, TASK_TYPE_LABELS } from "@/server/repositories/staffTasks";
 
@@ -39,6 +40,7 @@ async function Issues() {
             <li key={t.id} className="rounded-lg border border-line bg-paper p-4">
               <p className="font-semibold">
                 {TASK_TYPE_LABELS[t.type]}
+                {t.issueKind ? `: ${ISSUE_KIND_LABELS[t.issueKind]}` : null}
                 {t.bookingId ? (
                   <>
                     {" · "}
@@ -52,6 +54,11 @@ async function Issues() {
                 {formatIst(t.createdAt)}
                 {t.raisedByName ? ` · raised by ${t.raisedByName}` : " · raised by the system"}
               </p>
+              {t.issueKind === "SAFETY_CONCERN" ? (
+                <p className="mt-2">
+                  <Flag tone="error">Safety concern: contact the practitioner first</Flag>
+                </p>
+              ) : null}
               {t.note ? <p className="mt-2 whitespace-pre-line">{t.note}</p> : null}
               <ActionForm
                 action={markStaffTaskDoneAction}

@@ -21,6 +21,7 @@ function files(dir: string): string[] {
 
 const adminFiles = files(join(ROOT, "admin"));
 const opsFiles = files(join(ROOT, "ops"));
+const practitionerFiles = files(join(ROOT, "practitioner"));
 
 /** Exported async functions in a "use server" file, with their bodies. */
 function exportedActions(source: string): { name: string; body: string }[] {
@@ -86,17 +87,51 @@ describe("/ops is limited to REPRESENTATIVE and ADMIN on the server", () => {
 
   const src = readFileSync(join(ROOT, "ops", "actions.ts"), "utf8");
   it.each(exportedActions(src).map((a) => [a.name, a] as const))(
-    "%s checks the operations roles",
+    "%s checks the operations roles (or the stricter ADMIN-only check)",
     (_n, a) => {
-      expect(a.body).toMatch(OPS_ONLY);
+      expect(a.body).toMatch(new RegExp(`${OPS_ONLY.source}|${ADMIN_ONLY.source}`));
       expect(src).toMatch(OPS_CONST);
     },
   );
 });
 
+describe("/practitioner is PRACTITIONER-only on the server (Part 8)", () => {
+  const pages = practitionerFiles.filter((f) => f.endsWith("page.tsx"));
+  it.each(pages.map((f) => relative(ROOT, f)))("%s checks the PRACTITIONER role", (rel) => {
+    const src = readFileSync(join(ROOT, rel), "utf8");
+    expect(src).toMatch(/requireRoleOrLogin\(\["PRACTITIONER"\]\)/);
+    for (const m of src.matchAll(/requireRole\w*\(([^)]*)\)/g))
+      expect(m[1]).toBe('["PRACTITIONER"]');
+  });
+
+  const actionFiles = practitionerFiles.filter((f) => /actions\.ts$/.test(f));
+  const actions = actionFiles.flatMap((f) => {
+    const src = readFileSync(f, "utf8");
+    return exportedActions(src).map((a) => ({ file: relative(ROOT, f), ...a, src }));
+  });
+
+  it("finds the practitioner actions", () => {
+    expect(actions.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it.each(actions.map((a) => [`${a.file} ${a.name}`, a] as const))(
+    "%s is PRACTITIONER-only",
+    (_label, a) => {
+      expect(a.body).toMatch(/roles: ROLES\b/);
+      expect(a.src).toMatch(/const ROLES = \["PRACTITIONER"\] as const;/);
+    },
+  );
+
+  it("the maps link opens in a new tab without an opener, and nothing is embedded", () => {
+    const src = practitionerFiles.map((f) => readFileSync(f, "utf8")).join("\n");
+    expect(src).toMatch(/href=\{d\.mapsUrl\}\s+target="_blank"\s+rel="noopener noreferrer"/);
+    expect(src).not.toMatch(/<iframe|maps\/embed/i);
+  });
+});
+
 describe("no personal data in staff URLs", () => {
   it("staff links and filters never carry a mobile number, name or address", () => {
-    for (const f of [...adminFiles, ...opsFiles]) {
+    for (const f of [...adminFiles, ...opsFiles, ...practitionerFiles]) {
       const s = readFileSync(f, "utf8");
       for (const m of s.matchAll(/href=\{`([^`]*)`\}/g)) {
         if (m[1]!.startsWith("tel:")) continue; // a tap-to-call link, not a page address

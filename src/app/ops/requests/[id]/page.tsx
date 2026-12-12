@@ -7,6 +7,7 @@ import { Loading } from "@/components/PageShell";
 import { ActionForm } from "@/components/staff/ActionForm";
 import { CopyMessage } from "@/components/staff/CopyMessage";
 import { RevealContact } from "@/components/staff/RevealContact";
+import { RevealVisitNotes } from "@/components/staff/RevealVisitNotes";
 import { Flag, StaffFrame } from "@/components/staff/StaffFrame";
 import { AGE_BAND_LABELS, STATUS_LABELS, TIME_SLOT_LABELS } from "@/lib/bookingStatus";
 import { formatRupees } from "@/lib/utils/money";
@@ -14,6 +15,8 @@ import { formatDateLong, formatIst, formatIstTime, istDateString } from "@/lib/u
 import { getRequestContext } from "@/server/auth/context";
 import { requireRoleOr404 } from "@/server/auth/session";
 import { MESSAGE_TEMPLATE_LABELS } from "@/server/bookings/messages";
+import { OUTCOME_LABELS, PAYMENT_METHOD_LABELS } from "@/server/bookings/visitFlow";
+import { features } from "@/server/features";
 import {
   ACTION_LABELS,
   type AvailableAction,
@@ -82,6 +85,11 @@ async function Request({ params }: { params: PageProps<"/ops/requests/[id]">["pa
   const ctx = await getRequestContext();
   const b = await getBookingDetailForStaff(actor, id, ctx);
   if (!b) notFound();
+  // Visit notes: ADMIN only, and hidden entirely when VISIT_NOTES_ENABLED is off.
+  const showVisitNotes =
+    session.role === "ADMIN" &&
+    features.visitNotesEnabled() &&
+    (b.status === "VISIT_IN_PROGRESS" || b.status === "COMPLETED");
   const needsPractitioners = b.actions.some(
     (a) => a.action === "ASSIGN" || a.action === "REASSIGN",
   );
@@ -193,6 +201,33 @@ async function Request({ params }: { params: PageProps<"/ops/requests/[id]">["pa
                   ? `Recorded ${formatIst(b.customerAcceptedAt)}`
                   : "Not recorded"}
               </Row>
+              {b.visit.startedAt ? (
+                <Row label="Visit started">{formatIst(b.visit.startedAt)}</Row>
+              ) : null}
+              {b.visit.completedAt && b.visit.outcome ? (
+                <Row label="Visit outcome">
+                  {OUTCOME_LABELS[b.visit.outcome]}
+                  {b.visit.deliveredServiceName ? ` · ${b.visit.deliveredServiceName}` : ""} ·{" "}
+                  {formatIst(b.visit.completedAt)}
+                  {b.visit.outcomeReason ? (
+                    <span className="block whitespace-pre-line text-muted">
+                      {b.visit.outcomeReason}
+                    </span>
+                  ) : null}
+                </Row>
+              ) : null}
+              {b.visit.payment ? (
+                <Row label="Payment recorded">
+                  {b.visit.payment.amountPaise > 0 && b.visit.payment.method
+                    ? `${formatRupees(b.visit.payment.amountPaise)} by ${PAYMENT_METHOD_LABELS[b.visit.payment.method]}${b.visit.payment.collectedAt ? `, ${formatIst(b.visit.payment.collectedAt)}` : ""}${b.visit.payment.note ? ` · ${b.visit.payment.note}` : ""}`
+                    : `No payment collected: ${b.visit.payment.noPaymentReason ?? ""}`}
+                </Row>
+              ) : null}
+              {showVisitNotes ? (
+                <Row label="Visit notes">
+                  <RevealVisitNotes bookingId={b.id} />
+                </Row>
+              ) : null}
               {b.cancelReason ? (
                 <Row label="Cancelled because">{CANCEL_REASON_LABELS[b.cancelReason]}</Row>
               ) : null}

@@ -84,6 +84,30 @@ async function SettingsForm() {
             defaultValue={String(s.defaultVisitMinutes)}
           />
         </fieldset>
+        <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
+          <legend className="px-1 text-lg font-semibold">Starting and completing visits</legend>
+          <Field
+            name="startVisitMinutesBefore"
+            label="Practitioners can start a visit this many minutes before the arrival window"
+            inputMode="numeric"
+            defaultValue={String(s.startVisitMinutesBefore)}
+            helper="0 to 240."
+          />
+          <Field
+            name="startVisitHoursAfter"
+            label="... and until this many hours after the window ends"
+            inputMode="numeric"
+            defaultValue={String(s.startVisitHoursAfter)}
+            helper="0 to 24."
+          />
+          <Field
+            name="completeVisitHoursAfter"
+            label="A started visit can be completed until this many hours after the window ends"
+            inputMode="numeric"
+            defaultValue={String(s.completeVisitHoursAfter)}
+            helper="1 to 72. After that, the practitioner raises an issue and operations follow up."
+          />
+        </fieldset>
         <TextArea
           name="urgentKeywords"
           label="Urgent keywords (one per line)"

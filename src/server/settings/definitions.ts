@@ -23,6 +23,12 @@ export const SETTING_SCHEMAS = {
   visibilityHoursAfter: int(0, 72),
   travelBufferMinutes: int(0, 240),
   defaultVisitMinutes: int(15, 480),
+  /** Part 8: a practitioner may start a visit from this many minutes before the window starts. */
+  startVisitMinutesBefore: int(0, 240),
+  /** Part 8: ... until this many hours after the window ends. */
+  startVisitHoursAfter: int(0, 24),
+  /** Part 8: a started visit may be completed until this many hours after the window ends. */
+  completeVisitHoursAfter: int(1, 72),
   urgentKeywords: z.array(z.string().trim().toLowerCase().min(3).max(60)).max(50),
 } as const;
 
@@ -37,6 +43,9 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   visibilityHoursAfter: 12,
   travelBufferMinutes: 30,
   defaultVisitMinutes: 60,
+  startVisitMinutesBefore: 60,
+  startVisitHoursAfter: 2,
+  completeVisitHoursAfter: 24,
   // NEEDS CLINICAL REVIEW
   urgentKeywords: Object.freeze([
     "chest pain",

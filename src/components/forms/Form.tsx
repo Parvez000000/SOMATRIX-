@@ -99,7 +99,7 @@ export function Field({
 }: {
   name: string;
   label: string;
-  type?: "text" | "email" | "password" | "tel" | "date" | "time";
+  type?: "text" | "email" | "password" | "tel" | "date" | "time" | "datetime-local";
   autoComplete?: string;
   inputMode?: "numeric" | "email" | "tel" | "text";
   helper?: string;

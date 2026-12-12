@@ -112,6 +112,9 @@ const SETTING_FIELDS = [
   "visibilityHoursAfter",
   "travelBufferMinutes",
   "defaultVisitMinutes",
+  "startVisitMinutesBefore",
+  "startVisitHoursAfter",
+  "completeVisitHoursAfter",
   "urgentKeywords",
   "totpCode",
 ] as const;
@@ -138,6 +141,9 @@ export async function updateSettingsAction(_prev: FormState, form: FormData): Pr
           visibilityHoursAfter: intOr(input.visibilityHoursAfter),
           travelBufferMinutes: intOr(input.travelBufferMinutes),
           defaultVisitMinutes: intOr(input.defaultVisitMinutes),
+          startVisitMinutesBefore: intOr(input.startVisitMinutesBefore),
+          startVisitHoursAfter: intOr(input.startVisitHoursAfter),
+          completeVisitHoursAfter: intOr(input.completeVisitHoursAfter),
           urgentKeywords: (input.urgentKeywords ?? "")
             .split(/\r?\n/)
             .map((k) => k.trim())

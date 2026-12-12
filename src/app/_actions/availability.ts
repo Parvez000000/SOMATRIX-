@@ -20,7 +20,7 @@ import {
 const ROLES = ["PRACTITIONER", "REPRESENTATIVE", "ADMIN"] as const;
 
 function refresh(): void {
-  revalidatePath("/practitioner/profile");
+  revalidatePath("/practitioner/availability");
   revalidatePath("/ops/practitioners/[id]", "page");
   revalidatePath("/admin/practitioners/[id]", "page");
 }

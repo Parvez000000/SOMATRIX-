@@ -24,7 +24,9 @@ import type {
   CancelReason,
   CommChannel,
   CommDirection,
+  PaymentMethod,
   TimeSlot,
+  VisitOutcome,
 } from "@/generated/prisma/enums";
 import { fieldCipher } from "@/lib/security/fieldCipher";
 import { formatReferenceCode } from "@/lib/utils/referenceCode";
@@ -64,6 +66,8 @@ import { fieldError } from "./practitioners";
 import { publicServiceWhere } from "./services";
 
 export const EVENT_NOTE_CONTEXT = "BookingEvent.note";
+/** Part 8: the practitioner's outcome reason (shared with src/server/repositories/visits.ts). */
+export const OUTCOME_NOTE_CONTEXT = "Booking.visitOutcomeNote";
 export const COMM_NOTE_CONTEXT = "CommunicationLog.note";
 export const NOTE_MAX = 500;
 
@@ -319,6 +323,21 @@ export interface StaffBookingDetailDTO {
     amountPaise: number;
     status: "PENDING" | "WAIVED" | "COLLECTED";
   }[];
+  /** Part 8: what the practitioner recorded at the visit. */
+  visit: {
+    startedAt: Date | null;
+    completedAt: Date | null;
+    outcome: VisitOutcome | null;
+    outcomeReason: string | null;
+    deliveredServiceName: string | null;
+    payment: {
+      amountPaise: number;
+      method: PaymentMethod | null;
+      collectedAt: Date | null;
+      note: string | null;
+      noPaymentReason: string | null;
+    } | null;
+  };
   actions: AvailableAction[];
 }
 
@@ -347,6 +366,16 @@ const detailInclude = {
   communications: { orderBy: { at: "asc" }, take: 200 },
   changeRequests: { where: { status: "OPEN" }, orderBy: { createdAt: "asc" } },
   charges: { orderBy: { createdAt: "asc" } },
+  deliveredService: { select: { name: true } },
+  payment: {
+    select: {
+      amountPaise: true,
+      method: true,
+      collectedAt: true,
+      note: true,
+      noPaymentReason: true,
+    },
+  },
 } satisfies Prisma.BookingInclude;
 
 type DetailRow = Prisma.BookingGetPayload<{ include: typeof detailInclude }>;
@@ -516,6 +545,14 @@ export async function getBookingDetailForStaff(
       amountPaise: c.amountPaise,
       status: c.status,
     })),
+    visit: {
+      startedAt: b.visitStartedAt,
+      completedAt: b.completedAt,
+      outcome: b.visitOutcome,
+      outcomeReason: decryptNote(b.visitOutcomeNoteEnc, OUTCOME_NOTE_CONTEXT),
+      deliveredServiceName: b.deliveredService?.name ?? null,
+      payment: b.payment ? { ...b.payment } : null,
+    },
     actions: availableActions(guardFactsOf(b, pinCovered)),
   };
 }
