@@ -70,6 +70,11 @@
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
+  },
   "engines": {
     "node": ">=26.15.0 <27"
   },
