@@ -5,9 +5,12 @@ import { ContactForm } from "@/components/site/ContactForm";
 import { BOOK_HREF } from "@/components/site/nav";
 import { supportContact } from "@/components/site/nav";
 import { PageIntro } from "@/components/site/PageIntro";
+import { PrivacyRequestForm } from "@/components/site/PrivacyRequestForm";
 import { Icon } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import { Section } from "@/components/ui/Section";
+
+import { guestDataRequestAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -86,6 +89,38 @@ export default function ContactPage() {
             <h2 className="text-2xl">Send us a message</h2>
             <p className="mt-2 mb-6 text-muted">All fields are required unless marked optional.</p>
             <ContactForm />
+          </div>
+        </div>
+      </Section>
+      <Section tone="sand" labelledBy="privacy-requests">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-20">
+          <div className="max-w-prose space-y-4">
+            <h2 id="privacy-requests" className="text-2xl">
+              Your data and your privacy
+            </h2>
+            <p>
+              You can ask for a copy of the data we hold about you, ask us to correct it or delete
+              it, or ask us to stop contacting you.
+            </p>
+            <p>
+              If you have an account, use{" "}
+              <Link href="/account/privacy" className="font-semibold text-sage-700 underline">
+                Your privacy
+              </Link>{" "}
+              in your account. Otherwise, give the reference and mobile number of a request you
+              sent, so we know it is you.
+            </p>
+            <p className="text-muted">
+              Read how we use your data in our{" "}
+              <Link href="/privacy" className="font-semibold text-sage-700 underline">
+                Privacy Notice
+              </Link>
+              .
+            </p>
+          </div>
+          <div className="rounded-lg border border-line bg-paper p-6 sm:p-8">
+            <h3 className="mb-6 text-xl">Send a privacy request</h3>
+            <PrivacyRequestForm action={guestDataRequestAction} guest />
           </div>
         </div>
       </Section>

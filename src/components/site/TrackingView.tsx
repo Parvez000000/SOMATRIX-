@@ -1,5 +1,7 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ButtonLink } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { STATUS_LABELS, STATUS_PATH, TIME_SLOT_LABELS } from "@/lib/bookingStatus";
 import { formatRupees } from "@/lib/utils/money";
@@ -11,13 +13,24 @@ import type { TrackingBookingDTO } from "@/server/dto/booking";
  * their account). It shows only what the tracking DTO carries: never the
  * address, contact details or any health-related text.
  */
+export interface AfterVisitLinks {
+  receiptHref: string;
+  receiptPdfHref: string;
+  followUpHref: string;
+  /** The feedback form, bound to the right server action by the page. */
+  feedbackForm: ReactNode;
+}
+
 export function TrackingView({
   booking: b,
   changeForms,
+  afterVisit,
 }: {
   booking: TrackingBookingDTO;
   /** The cancel / reschedule forms, bound to the right server action by the page. */
   changeForms?: ReactNode;
+  /** Part 9: receipt, feedback and follow-up for a completed visit. */
+  afterVisit?: AfterVisitLinks;
 }) {
   return (
     <div className="space-y-10">
@@ -109,17 +122,25 @@ export function TrackingView({
 
       {b.pendingCharges.length ? (
         <Notice tone="warning" title="Charge to pay">
-          <ul className="list-disc pl-6">
+          <ul className="list-disc space-y-2 pl-6">
             {b.pendingCharges.map((c, i) => (
               <li key={i}>
-                {c.type === "CANCELLATION" ? "Cancellation charge" : "Rescheduling charge"}:{" "}
-                {formatRupees(c.amountPaise)}
+                <strong>
+                  {c.type === "CANCELLATION" ? "Cancellation charge" : "Rescheduling charge"}:{" "}
+                  {formatRupees(c.amountPaise)}
+                </strong>
+                <span className="block">{chargeReason(c)}</span>
               </li>
             ))}
           </ul>
-          <p>Our team will tell you how to pay it.</p>
+          <p>
+            Our team will tell you how to pay it. If you think it is wrong, please contact us. NEEDS
+            CONFIRMATION: charge rules awaiting the founders&rsquo; confirmation.
+          </p>
         </Notice>
       ) : null}
+
+      {b.afterVisit && afterVisit ? <AfterVisit booking={b} links={afterVisit} /> : null}
 
       {b.openChangeRequests.length ? (
         <Notice tone="info" title="What you have asked for" role="status">
@@ -138,6 +159,75 @@ export function TrackingView({
 
       {b.canRequestChange ? changeForms : null}
     </div>
+  );
+}
+
+function chargeReason(c: TrackingBookingDTO["pendingCharges"][number]): string {
+  const what = c.type === "CANCELLATION" ? "to cancel" : "to change the time";
+  const when = formatIst(c.requestedAt ?? c.createdAt);
+  const status = c.statusAtRequest ? STATUS_LABELS[c.statusAtRequest] : null;
+  return status
+    ? `You asked ${what} on ${when}, when the visit was already ${status.toLowerCase()}. Under our charge rules this has a fixed charge.`
+    : `You asked ${what} on ${when}, after the visit was confirmed. Under our charge rules this has a fixed charge.`;
+}
+
+function AfterVisit({
+  booking: b,
+  links,
+}: {
+  booking: TrackingBookingDTO;
+  links: AfterVisitLinks;
+}) {
+  const v = b.afterVisit!;
+  return (
+    <section aria-labelledby="track-after" className="space-y-8 border-t border-line pt-8">
+      <h2 id="track-after" className="text-2xl">
+        After your visit
+      </h2>
+      {v.receiptAvailable ? (
+        <div className="space-y-2">
+          <h3 className="text-xl">Receipt</h3>
+          <p className="max-w-prose text-muted">
+            A receipt for the amount you paid the practitioner.
+          </p>
+          <p className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link href={links.receiptHref} className="font-semibold text-sage-700 underline">
+              View and print your receipt
+            </Link>
+            <a
+              href={links.receiptPdfHref}
+              className="font-semibold text-sage-700 underline"
+              download
+            >
+              Download it as a PDF
+            </a>
+          </p>
+        </div>
+      ) : null}
+      <div className="space-y-3">
+        <h3 className="text-xl">Your feedback</h3>
+        {v.feedbackGiven ? (
+          <p>Thank you, we have your feedback for this visit.</p>
+        ) : (
+          <>
+            <p className="max-w-prose text-muted">
+              Tell us how the visit went. Only the SOMATRIX team sees it; it is never published.
+            </p>
+            {links.feedbackForm}
+          </>
+        )}
+      </div>
+      {v.canFollowUp ? (
+        <div className="space-y-3">
+          <h3 className="text-xl">Need another visit?</h3>
+          <p className="max-w-prose text-muted">
+            Start a follow-up request with the details of this visit filled in. You can change
+            anything before you send it, and our team will call you as before.
+          </p>
+          <ButtonLink href={links.followUpHref}>Request a follow-up visit</ButtonLink>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

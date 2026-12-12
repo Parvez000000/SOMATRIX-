@@ -29,8 +29,11 @@ export const STEP3_FIELDS = [
   "practitionerShareConsent",
 ] as const;
 export const FORM_VALUE_FIELDS = [...STEP1_FIELDS, ...STEP2_FIELDS, ...STEP3_FIELDS] as const;
-/** Navigation fields, plus the bot check token (Turnstile, Part 11). */
-export const FORM_CONTROL_FIELDS = ["step", "intent", "botCheckToken"] as const;
+/**
+ * Navigation fields, the bot check token (Turnstile, Part 11) and, for a
+ * follow-up request, the earlier booking's id (Part 9; re-checked on submit).
+ */
+export const FORM_CONTROL_FIELDS = ["step", "intent", "botCheckToken", "followUpOf"] as const;
 export const ALL_FORM_FIELDS = [...FORM_VALUE_FIELDS, ...FORM_CONTROL_FIELDS] as const;
 
 export type FormValues = Partial<Record<(typeof FORM_VALUE_FIELDS)[number], string>>;

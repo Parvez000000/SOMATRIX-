@@ -82,7 +82,7 @@ test.describe("contact form", () => {
     await expect(page.getByText(/Your name is required/)).toBeVisible();
 
     await page.getByLabel("Your name").fill("E2E Tester");
-    await page.getByLabel(/Mobile number/).fill("9876543210");
+    await page.getByRole("textbox", { name: /^Mobile number \(optional\)/ }).fill("9876543210");
     await page.getByLabel("Your message").fill("Do you visit Saket?");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Message sent")).toBeVisible();

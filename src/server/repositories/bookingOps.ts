@@ -71,6 +71,9 @@ export const OUTCOME_NOTE_CONTEXT = "Booking.visitOutcomeNote";
 export const COMM_NOTE_CONTEXT = "CommunicationLog.note";
 export const NOTE_MAX = 500;
 
+/** Shown when the retention job or a deletion request has removed the details (Part 9). */
+const DETAILS_REMOVED = "These details were removed under the data retention or deletion rules.";
+
 const OPEN_STATUSES: readonly BookingStatus[] = [
   "REQUEST_RECEIVED",
   "AWAITING_CUSTOMER_CALL",
@@ -614,7 +617,11 @@ export async function revealBookingContact(
     requestId: ctx.requestId,
     ipHash: ctx.ipHash,
   });
-  if (field === "mobile") return { field, mobileE164: b.contactMobileE164 };
+  if (field === "mobile") {
+    if (!b.contactMobileE164) throw new WorkflowError(DETAILS_REMOVED);
+    return { field, mobileE164: b.contactMobileE164 };
+  }
+  if (!b.addressLineEnc) throw new WorkflowError(DETAILS_REMOVED);
   return {
     field,
     addressLine: fieldCipher.decrypt(b.addressLineEnc, BOOKING_ENC.addressLine),

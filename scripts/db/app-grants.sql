@@ -15,3 +15,7 @@ REVOKE ALL ON "_prisma_migrations" FROM somatrix_app;
 
 -- Never allow the app to change table structure or ownership.
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM somatrix_app;
+
+-- Part 9: erasing the encrypted staff notes of a booking's history goes through this
+-- owner function (the app still cannot UPDATE BookingEvent itself).
+GRANT EXECUTE ON FUNCTION somatrix_erase_booking_event_notes(uuid) TO somatrix_app;

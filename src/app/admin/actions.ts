@@ -17,6 +17,7 @@ import {
   setDataRequestStatus,
 } from "@/server/repositories/adminData";
 import { waiveCharge } from "@/server/repositories/changeRequests";
+import { anonymiseForDataRequest, applyContactWithdrawal } from "@/server/repositories/privacy";
 import { createService, setServiceActive, updateService } from "@/server/repositories/services";
 import { updateSettings } from "@/server/repositories/settings";
 
@@ -116,6 +117,7 @@ const SETTING_FIELDS = [
   "startVisitHoursAfter",
   "completeVisitHoursAfter",
   "urgentKeywords",
+  "retentionDaysSensitive",
   "totpCode",
 ] as const;
 
@@ -148,6 +150,10 @@ export async function updateSettingsAction(_prev: FormState, form: FormData): Pr
             .split(/\r?\n/)
             .map((k) => k.trim())
             .filter(Boolean),
+          retentionDaysSensitive:
+            (input.retentionDaysSensitive ?? "").trim() === ""
+              ? null
+              : intOr(input.retentionDaysSensitive),
           totpCode: input.totpCode,
         },
         ctx,
@@ -192,6 +198,35 @@ export async function setDataRequestStatusAction(
       await setDataRequestStatus(actor, input, ctx);
       revalidatePath("/admin/data-requests");
       return "Status updated.";
+    },
+  );
+}
+
+/** Part 9: carry out a deletion request (anonymise). Needs a fresh 2FA code. */
+export async function anonymiseDataRequestAction(
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return runFormAction(
+    form,
+    { roles: ADMIN, fields: ["dataRequestId", "totpCode"] },
+    async (actor, input, ctx) => {
+      const { bookings } = await anonymiseForDataRequest(actor, input, ctx);
+      revalidatePath("/admin/data-requests");
+      return `Done. ${bookings} request${bookings === 1 ? "" : "s"} anonymised; the request is marked completed.`;
+    },
+  );
+}
+
+/** Part 9: carry out a "stop contacting me" request (contact consent withdrawn). */
+export async function withdrawContactAction(_prev: FormState, form: FormData): Promise<FormState> {
+  return runFormAction(
+    form,
+    { roles: ADMIN, fields: ["dataRequestId"] },
+    async (actor, input, ctx) => {
+      await applyContactWithdrawal(actor, input, ctx);
+      revalidatePath("/admin/data-requests");
+      return "Contact consent marked as withdrawn; the request is marked completed.";
     },
   );
 }

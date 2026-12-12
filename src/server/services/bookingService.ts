@@ -24,11 +24,19 @@ import {
   insertBookingRequest,
   insertCustomerChangeRequest,
 } from "@/server/repositories/bookings";
+import {
+  activeConcernOf,
+  getFollowUpPrefillForVerifiedBooking,
+} from "@/server/repositories/customerVisits";
 import { loadSettings } from "@/server/repositories/settings";
 import { enforceRateLimit, rateLimitKey } from "@/server/security/rateLimit";
 
 export interface RequestMeta {
   ipHash?: string | null;
+  /** Part 9: the visit this request follows up, as sent by the form (checked here). */
+  followUpOf?: string;
+  /** Part 9: the tracking grant cookie, which can prove a guest's follow-up. */
+  grant?: string | null;
   /** Turnstile token from the form (checked from Part 11). */
   botCheckToken?: string;
   now?: Date;
@@ -52,7 +60,33 @@ export async function createBookingRequest(
   const data = parseInput(bookingRequestSchema(now), input);
   await enforceRateLimit("bookingRequestMobile", rateLimitKey("mobile", data.contactMobile));
   const settings = await loadSettings();
-  return insertBookingRequest(actor, data, { now, urgentKeywords: settings.urgentKeywords });
+  const followUp = meta.followUpOf
+    ? await verifiedFollowUp(actor, meta.followUpOf, meta.grant, now)
+    : null;
+  return insertBookingRequest(actor, data, {
+    now,
+    urgentKeywords: settings.urgentKeywords,
+    followUpOfBookingId: followUp?.bookingId ?? null,
+    followUpConcernId: followUp ? await activeConcernOf(followUp.bookingId) : null,
+  });
+}
+
+/**
+ * Part 9: a follow-up link is honoured only for the signed-in owner of a
+ * Completed booking, or a guest whose tracking grant names that booking.
+ * Anything else is ignored (the request is still sent, just not linked).
+ */
+async function verifiedFollowUp(
+  actor: Actor,
+  followUpOf: string,
+  grant: string | null | undefined,
+  now: Date,
+): Promise<{ bookingId: string; owner: boolean } | null> {
+  const owned = await resolveBookingAccess(actor, { bookingId: followUpOf }, now);
+  const viaGrant = owned ? null : await resolveBookingAccess(actor, { grant }, now);
+  const access = owned ?? (viaGrant?.bookingId === followUpOf ? viaGrant : null);
+  if (!access) return null;
+  return (await getFollowUpPrefillForVerifiedBooking(access.bookingId, false, now)) ? access : null;
 }
 
 // ------------------------------------------------------------------ guest tracking
@@ -99,26 +133,45 @@ export async function getTrackingWithGrant(
  */
 export async function requestBookingChange(
   actor: Actor,
-  access: { grant: string | null | undefined } | { bookingId: unknown },
+  access: BookingAccess,
   input: unknown,
   meta: RequestMeta = {},
 ): Promise<{ chargePaise: number }> {
   if (actor.kind === "user" && actor.role !== "CUSTOMER") throw new ForbiddenError();
   const now = meta.now ?? new Date();
   await enforceRateLimit("changeRequest", meta.ipHash ?? null);
-
-  let bookingId: string | null;
-  if ("grant" in access) {
-    bookingId = bookingIdFromGrant(access.grant, now);
-  } else {
-    if (actor.kind !== "user") throw new ForbiddenError();
-    bookingId =
-      typeof access.bookingId === "string" && (await customerOwnsBooking(actor, access.bookingId))
-        ? access.bookingId
-        : null;
-  }
-  if (!bookingId) throw new NotFoundError();
-
+  const resolved = await resolveBookingAccess(actor, access, now);
+  if (!resolved) throw new NotFoundError();
   const data = parseInput(changeRequestSchema(now), input);
-  return insertCustomerChangeRequest(actor, bookingId, data, now);
+  return insertCustomerChangeRequest(actor, resolved.bookingId, data, now);
+}
+
+// ------------------------------------------------------------------ who may act on a booking
+
+/**
+ * How a customer proves a booking is theirs: the tracking grant (guests, or
+ * anyone who just looked the booking up with its reference and mobile
+ * number) or, for a signed-in customer, the id of a booking on their account.
+ */
+export type BookingAccess = { grant: string | null | undefined } | { bookingId: unknown };
+
+/**
+ * The booking the access names, or null. `owner` is true only for a signed-in
+ * customer whose verified account the booking belongs to. Staff never pass.
+ */
+export async function resolveBookingAccess(
+  actor: Actor,
+  access: BookingAccess,
+  now: Date = new Date(),
+): Promise<{ bookingId: string; owner: boolean } | null> {
+  if (actor.kind === "user" && actor.role !== "CUSTOMER") return null;
+  if ("grant" in access) {
+    const bookingId = bookingIdFromGrant(access.grant, now);
+    return bookingId ? { bookingId, owner: false } : null;
+  }
+  if (actor.kind !== "user") return null;
+  if (typeof access.bookingId !== "string") return null;
+  return (await customerOwnsBooking(actor, access.bookingId))
+    ? { bookingId: access.bookingId, owner: true }
+    : null;
 }

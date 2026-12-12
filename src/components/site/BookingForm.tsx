@@ -39,6 +39,10 @@ export interface BookingFormProps {
   dateMax: string;
   charges: { cancel: string; reschedule: string; fromStatus: string };
   signedIn: boolean;
+  /** Part 9: the completed booking this request follows up (checked again on the server). */
+  followUpOf?: string;
+  /** Part 9: values filled in from that booking. */
+  initialValues?: FormValues;
 }
 
 const STEP_TITLES = ["What you need", "Where and when", "About you"] as const;
@@ -67,7 +71,12 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 export function BookingForm(props: BookingFormProps) {
-  const [state, action, pending] = useActionState(bookingStepAction, INITIAL_BOOKING_STATE);
+  const [state, action, pending] = useActionState(
+    bookingStepAction,
+    props.initialValues
+      ? { ...INITIAL_BOOKING_STATE, values: props.initialValues }
+      : INITIAL_BOOKING_STATE,
+  );
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
   const router = useRouter();
@@ -151,6 +160,9 @@ export function BookingForm(props: BookingFormProps) {
         ) : null}
 
         <input type="hidden" name="step" value={String(state.step)} />
+        {props.followUpOf && !state.sent ? (
+          <input type="hidden" name="followUpOf" value={props.followUpOf} />
+        ) : null}
         <HiddenValues values={state.values} visible={visible} />
 
         <div key={state.seq} className="space-y-8">

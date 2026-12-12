@@ -13,7 +13,7 @@ import { formatRupees } from "@/lib/utils/money";
 import { errorToFormState } from "@/server/auth/actionState";
 import { getRequestContext } from "@/server/auth/context";
 import { assertSameOrigin } from "@/server/auth/csrf";
-import { formToObject } from "@/server/auth/formData";
+import { echoFields, formToObject } from "@/server/auth/formData";
 import type { FormState } from "@/server/auth/formState";
 import { getActor } from "@/server/auth/session";
 import {
@@ -27,8 +27,9 @@ import {
   toChangeRequestInput,
 } from "@/server/bookings/changeForm";
 import { lookUpBookingForTracking, requestBookingChange } from "@/server/services/bookingService";
+import { leaveFeedback } from "@/server/services/customerVisitService";
 
-import { NOT_FOUND_MESSAGE } from "./messages";
+import { FEEDBACK_THANKS, NOT_FOUND_MESSAGE } from "./messages";
 
 export async function trackLookupAction(_prev: FormState, form: FormData): Promise<FormState> {
   const ctx = await getRequestContext();
@@ -76,6 +77,33 @@ export async function changeWithGrantAction(_prev: FormState, form: FormData): P
       };
     }
     return state;
+  }
+}
+
+/** Part 9: feedback on a completed visit, by the holder of the tracking grant. */
+export async function feedbackWithGrantAction(
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await getRequestContext();
+  try {
+    await assertSameOrigin();
+    const input = formToObject(form, ["rating", "comment"]);
+    const actor = await getActor();
+    await leaveFeedback(actor, { grant: await readTrackingGrantCookie() }, input, {
+      ipHash: ctx.ipHash,
+    });
+    revalidatePath("/track");
+    return { status: "ok", message: FEEDBACK_THANKS };
+  } catch (err) {
+    const state = errorToFormState(err, ctx);
+    if (state.message === "Not found.") {
+      return {
+        status: "error",
+        message: "Your tracking session has ended. Please look up your request again.",
+      };
+    }
+    return { ...state, values: echoFields(form, ["rating", "comment"]) };
   }
 }
 

@@ -83,6 +83,9 @@ const RESOURCE_KIND: Record<Action, "booking" | "user" | "practitioner" | "syste
   "contactMessage.read": "system",
   "dataRequest.manage": "system",
   "reconciliation.read": "system",
+  "feedback.read": "system",
+  "customerData.export": "user",
+  "dataRequest.createOwn": "user",
 };
 
 const OPS: ActorName[] = ["REPRESENTATIVE", "ADMIN"];
@@ -137,6 +140,9 @@ const EXPECTED: Record<Action, { own: ActorName[]; other: ActorName[] }> = {
   "contactMessage.read": { own: ADMIN, other: ADMIN },
   "dataRequest.manage": { own: ADMIN, other: ADMIN },
   "reconciliation.read": { own: ADMIN, other: ADMIN },
+  "feedback.read": { own: ADMIN, other: ADMIN },
+  "customerData.export": { own: ["CUSTOMER"], other: NONE },
+  "dataRequest.createOwn": { own: ["CUSTOMER"], other: NONE },
 };
 
 const cases = ACTIONS.flatMap((action) =>

@@ -11,7 +11,7 @@ import { getRequestContext } from "@/server/auth/context";
 import { assertSameOrigin } from "@/server/auth/csrf";
 import { formToObject } from "@/server/auth/formData";
 import { getActor } from "@/server/auth/session";
-import { setTrackingGrantCookie } from "@/server/auth/trackingCookie";
+import { readTrackingGrantCookie, setTrackingGrantCookie } from "@/server/auth/trackingCookie";
 import {
   ALL_FORM_FIELDS,
   cleanFormValues,
@@ -137,6 +137,8 @@ export async function bookingStepAction(
     const created = await createBookingRequest(actor, input, {
       ipHash: ctx.ipHash,
       botCheckToken: raw.botCheckToken,
+      followUpOf: raw.followUpOf || undefined,
+      grant: await readTrackingGrantCookie(),
     });
     await setTrackingGrantCookie(created.bookingId);
     // Return an empty form (not a redirect): Next.js keeps visited pages in

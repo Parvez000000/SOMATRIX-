@@ -10,7 +10,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 6: Booking request and tracking
 - [x] Part 7: Operations panel
 - [x] Part 8: Practitioner portal and visit completion
-- [ ] Part 9: Receipts, feedback, follow-up, privacy rights
+- [x] Part 9: Receipts, feedback, follow-up, privacy rights
 - [ ] Part 10: Input safety
 - [ ] Part 11: API hardening
 - [ ] Part 12: Config and deployment hardening
@@ -168,6 +168,22 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 8: notFound() inside a streamed page answers HTTP 200 with the not-found page (Next streaming); the e2e test
   checks the page content. No customer data is ever rendered.
 
+- Part 9: design in docs/AFTER_VISIT_AND_PRIVACY.md. Gursimar chose on a card (2026-12-12): a guest's follow-up
+  form does not show the old address (account owners only).
+- Part 9: guest receipts, feedback and follow-ups use the 30-minute tracking grant from reference AND mobile.
+- Part 9: the receipt PDF comes from a small in-house writer (`src/lib/pdf/textPdf.ts`, standard Helvetica,
+  Latin text only), so no PDF dependency was added. Rupee amounts print as "Rs.".
+- Part 9: only REGISTRATION credential numbers are printed on receipts; other credentials show title and issuer.
+- Part 9: feedback comments are encrypted (the brief's list did not name them; they may mention health). The
+  never-used plain `Feedback.comment` column was replaced by `commentEnc`.
+- Part 9: `Booking.contactMobileE164` and `addressLineEnc` became nullable (only after anonymising or erasure,
+  enforced by CHECK constraints); new `sensitiveErasedAt` and `anonymisedAt`; new DataRequestType
+  `WITHDRAW_CONTACT` (migration `20261212160000_receipts_privacy`).
+- Part 9: deletion and "stop contacting me" requests are completed only by carrying them out in /admin.
+  Anonymising needs a fresh 2FA code and finished or cancelled bookings.
+- Part 9: the data export covers the account and bookings linked to it, never bookings matched by mobile.
+- Part 9: new rate-limit tiers `feedback`, `dataRequest`, `receipt`, `dataExport` (Part 11 sets the limits).
+
 ## TODOs
 
 - Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
@@ -190,7 +206,13 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 12: add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
 - Part 9+: an ADMIN way to complete or correct a visit the practitioner could not record in time (today it is
   handled by hand from the practitioner's issue).
-- Part 9: marking a charge as collected; customers creating data requests.
+- Marking a charge as collected (not in the Part 9 spec).
+- Founders/accountant: confirm GST position and invoice rules; replace the receipt placeholders in
+  `src/server/receipts/businessDetails.ts`.
+- Founders/legal: set `retentionDaysSensitive` and confirm what deletion must keep (NEEDS LEGAL REVIEW).
+- Part 12: schedule `POST /api/cron/retention` daily.
+- Anonymising does not cover contact messages or unlinked guest bookings with the same mobile number; handled by
+  hand for now.
 - Part 7 follow-up: a success message disappears when its step leaves the "Next steps" list after the page
   refreshes; the status line and history show the result.
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".

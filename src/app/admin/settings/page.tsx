@@ -114,6 +114,18 @@ async function SettingsForm() {
           defaultValue={s.urgentKeywords.join("\n")}
           helper="NEEDS CLINICAL REVIEW. A request mentioning one is flagged as possibly urgent for staff. It is never rejected."
         />
+        <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-4">
+          <legend className="px-1 text-lg font-semibold">
+            Data retention (NEEDS LEGAL REVIEW)
+          </legend>
+          <Field
+            name="retentionDaysSensitive"
+            label="Erase sensitive details this many days after a visit is completed or cancelled"
+            inputMode="numeric"
+            defaultValue={s.retentionDaysSensitive === null ? "" : String(s.retentionDaysSensitive)}
+            helper="Leave empty to keep them (the daily job then does nothing). 30 to 3650. Erased: address, landmark, access instructions, health text and notes. The reference, dates, service, fee, payment and charges are kept. Set this only on legal advice."
+          />
+        </fieldset>
         <Field
           name="totpCode"
           label="Your 6-digit code"
