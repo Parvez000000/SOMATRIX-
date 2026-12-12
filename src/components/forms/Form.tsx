@@ -10,6 +10,8 @@ import { createContext, type ReactNode, useActionState, useContext, useId } from
 
 import { type FormState, IDLE } from "@/server/auth/formState";
 
+import { BotCheck } from "./BotCheck";
+
 export const FormStateContext = createContext<FormState>(IDLE);
 const StateContext = FormStateContext;
 
@@ -315,4 +317,21 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
       </p>
     </section>
   );
+}
+
+/**
+ * The Turnstile check inside a server-action form (Part 11). It resets after
+ * every submit. With `onlyWhenAsked`, it appears only once the server has
+ * said the next attempt needs it (sign-in after repeated failures).
+ */
+export function FormBotCheck({
+  action,
+  onlyWhenAsked = false,
+}: {
+  action: "contact" | "signup" | "login";
+  onlyWhenAsked?: boolean;
+}) {
+  const state = useContext(StateContext);
+  if (onlyWhenAsked && !state.botCheck) return null;
+  return <BotCheck action={action} resetSignal={state} />;
 }

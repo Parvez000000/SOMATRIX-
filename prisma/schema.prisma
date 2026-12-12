@@ -832,3 +832,15 @@ model Setting {
   updatedByUserId String?  @db.Uuid
   updatedAt       DateTime @updatedAt
 }
+
+/// Part 11: sliding-window rate-limit log, used when Redis is not configured
+/// (local development) or not reachable. One row per allowed attempt. The key
+/// is the tier plus a hashed identifier, never personal data in clear. Rows
+/// older than a day are deleted by the retention job.
+model RateLimitHit {
+  id  BigInt   @id @default(autoincrement())
+  key String   @db.VarChar(160)
+  at  DateTime @default(now())
+
+  @@index([key, at])
+}

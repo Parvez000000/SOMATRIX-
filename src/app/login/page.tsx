@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { loginAction } from "@/app/_actions/auth";
-import { Field, Form, Hidden } from "@/components/forms/Form";
+import { Field, Form, FormBotCheck, Hidden } from "@/components/forms/Form";
 import { Loading, PageShell } from "@/components/PageShell";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
@@ -57,6 +57,7 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
         />
         <Field name="password" label="Password" type="password" autoComplete="current-password" />
         <Hidden name="next" value={next} />
+        <FormBotCheck action="login" onlyWhenAsked />
       </Form>
     </>
   );

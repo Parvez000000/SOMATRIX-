@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test, withTestIp } from "./fixtures";
 import { generate } from "otplib";
 import pg from "pg";
 
@@ -164,7 +164,7 @@ test.describe("after the visit", () => {
     expect(body.toString("latin1")).toContain(reference);
     const receiptPage = await page.request.get("/track/receipt");
     expect(receiptPage.headers()["cache-control"]).toContain("no-store");
-    const stranger = await browser.newContext();
+    const stranger = await browser.newContext(withTestIp());
     const strangerPdf = await stranger.request.get("/track/receipt/pdf");
     expect(strangerPdf.status()).toBe(404);
     await stranger.close();
@@ -218,7 +218,9 @@ test.describe("after the visit", () => {
     expect(dr).toEqual({ type: "WITHDRAW_CONTACT", status: "OPEN" });
 
     // The request and the feedback reach the admin pages.
-    const adminCtx = await browser.newContext({ viewport: page.viewportSize() ?? undefined });
+    const adminCtx = await browser.newContext(
+      withTestIp({ viewport: page.viewportSize() ?? undefined }),
+    );
     const a = await adminCtx.newPage();
     await signInAsNewAdmin(a);
     await a.goto("/admin/data-requests");

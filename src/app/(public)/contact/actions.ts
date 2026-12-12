@@ -12,10 +12,11 @@ import type { FormState } from "@/server/auth/formState";
 import { GUEST } from "@/server/authz/actor";
 import { CONTACT_MESSAGE_MAX, createContactMessage } from "@/server/repositories/contact";
 import { getActor } from "@/server/auth/session";
+import { enforceBotCheck } from "@/lib/providers/botCheck";
 import { enforceRateLimit } from "@/server/security/rateLimit";
 import { sendGuestDataRequest } from "@/server/services/customerVisitService";
 
-const FIELDS = ["name", "mobile", "email", "message", "website"] as const;
+const FIELDS = ["name", "mobile", "email", "message", "website", "botCheckToken"] as const;
 /** Hidden from people; bots tend to fill it in. */
 const HONEYPOT_FIELD = "website";
 
@@ -39,7 +40,8 @@ export async function sendContactMessageAction(
   try {
     await assertSameOrigin();
     await enforceRateLimit("contactMessage", ctx.ipHash);
-    const { website, ...input } = formToObject(form, FIELDS);
+    const { website, botCheckToken, ...input } = formToObject(form, FIELDS);
+    await enforceBotCheck(botCheckToken, "contact");
     // A filled honeypot looks like success to the sender but nothing is saved.
     if (website && HONEYPOT_FIELD) return { status: "ok", message: SENT };
     await createContactMessage(GUEST, input);

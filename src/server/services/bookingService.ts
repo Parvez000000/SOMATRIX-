@@ -12,7 +12,7 @@ import { z } from "zod";
 import "server-only";
 
 import { env } from "@/lib/env";
-import { BotCheckFailedError, verifyBotCheck } from "@/lib/providers/botCheck";
+import { enforceBotCheck } from "@/lib/providers/botCheck";
 import { verifyTrackingGrant } from "@/lib/security/trackingGrant";
 import { parseReferenceCode } from "@/lib/utils/referenceCode";
 import { type Actor, ForbiddenError } from "@/server/authz/actor";
@@ -56,9 +56,7 @@ export async function createBookingRequest(
   if (actor.kind === "user" && actor.role !== "CUSTOMER") throw new ForbiddenError();
   const now = meta.now ?? new Date();
   await enforceRateLimit("bookingRequest", meta.ipHash ?? null);
-  if (!(await verifyBotCheck(meta.botCheckToken, meta.ipHash ?? null))) {
-    throw new BotCheckFailedError();
-  }
+  await enforceBotCheck(meta.botCheckToken, "booking");
   const data = parseInput(bookingRequestSchema(now), input);
   await enforceRateLimit("bookingRequestMobile", rateLimitKey("mobile", data.contactMobile));
   const settings = await loadSettings();
@@ -116,6 +114,7 @@ export async function lookUpBookingForTracking(
   meta: RequestMeta = {},
 ): Promise<string | null> {
   await enforceRateLimit("trackLookup", meta.ipHash ?? null);
+  await enforceBotCheck(meta.botCheckToken, "track");
   const parsed = trackLookupSchema.safeParse({ reference, mobile });
   // Malformed input is answered like a wrong code: the same generic "not found".
   if (!parsed.success) return null;
@@ -156,9 +155,10 @@ export async function requestBookingChange(
 ): Promise<{ chargePaise: number }> {
   if (actor.kind === "user" && actor.role !== "CUSTOMER") throw new ForbiddenError();
   const now = meta.now ?? new Date();
-  await enforceRateLimit("changeRequest", meta.ipHash ?? null);
   const resolved = await resolveBookingAccess(actor, access, now);
   if (!resolved) throw new NotFoundError();
+  // Per booking (its reference code), counted before anything is checked or saved.
+  await enforceRateLimit("changeRequest", rateLimitKey("booking", resolved.bookingId));
   const data = parseInput(changeRequestSchema(now), input);
   return insertCustomerChangeRequest(actor, resolved.bookingId, data, now);
 }

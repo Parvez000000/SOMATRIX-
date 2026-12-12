@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { trackLookupAction } from "@/app/(public)/track/actions";
+import { BotCheck } from "@/components/forms/BotCheck";
 import { Button } from "@/components/ui/Button";
 import { Field, fieldDescribedBy, TextInput } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -54,6 +55,7 @@ export function TrackLookupForm() {
           className="max-w-xs"
         />
       </Field>
+      <BotCheck action="track" resetSignal={state} />
       <div>
         <Button type="submit" disabled={pending}>
           {pending ? "Looking up…" : "Show my request"}

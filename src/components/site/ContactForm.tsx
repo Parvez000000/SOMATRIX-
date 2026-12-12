@@ -3,6 +3,7 @@
 import { useActionState, useId } from "react";
 
 import { sendContactMessageAction } from "@/app/(public)/contact/actions";
+import { BotCheck } from "@/components/forms/BotCheck";
 import { Button } from "@/components/ui/Button";
 import { Field, fieldDescribedBy, Textarea, TextInput } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -102,6 +103,7 @@ export function ContactForm() {
           defaultValue=""
         />
       </div>
+      <BotCheck action="contact" resetSignal={state} />
       <div>
         <Button type="submit" disabled={pending}>
           {pending ? "Sending…" : "Send message"}

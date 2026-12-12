@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test, withTestIp } from "./fixtures";
 import pg from "pg";
 
 import { hashPassword } from "../../src/lib/security/password";
@@ -119,7 +119,9 @@ test.describe("practitioner portal", () => {
       [code, mine.profileId],
     );
 
-    const ctx = await browser.newContext({ viewport: page.viewportSize() ?? undefined });
+    const ctx = await browser.newContext(
+      withTestIp({ viewport: page.viewportSize() ?? undefined }),
+    );
     const p = await ctx.newPage();
     await signIn(p, mine.email);
     const list = p.locator("main:visible");
@@ -173,7 +175,7 @@ test.describe("practitioner portal", () => {
     expect(row).toEqual({ status: "COMPLETED", amountPaise: 120000, method: "UPI" });
 
     // Another practitioner gets a 404 for the same visit.
-    const ctx2 = await browser.newContext();
+    const ctx2 = await browser.newContext(withTestIp());
     const q = await ctx2.newPage();
     await signIn(q, other.email);
     // The page streams, so the HTTP status is sent before notFound(); the not-found page is shown.

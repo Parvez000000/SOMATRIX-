@@ -36,10 +36,11 @@ export async function trackLookupAction(_prev: FormState, form: FormData): Promi
   let reference = "";
   try {
     await assertSameOrigin();
-    const input = formToObject(form, ["reference", "mobile"]);
+    const input = formToObject(form, ["reference", "mobile", "botCheckToken"]);
     reference = (input.reference ?? "").slice(0, 40);
     const bookingId = await lookUpBookingForTracking(input.reference, input.mobile, {
       ipHash: ctx.ipHash,
+      botCheckToken: input.botCheckToken,
     });
     if (!bookingId) {
       return { status: "error", message: NOT_FOUND_MESSAGE, values: { reference } };

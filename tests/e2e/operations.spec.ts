@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test, withTestIp } from "./fixtures";
 import { generate } from "otplib";
 import pg from "pg";
 
@@ -145,7 +145,7 @@ test.describe("operations panel", () => {
     const practitionerName = await makePractitioner();
     const repEmail = await makeRepresentative();
 
-    const staff = await browser.newContext();
+    const staff = await browser.newContext(withTestIp());
     const ops = await staff.newPage();
     await signInWithNewTwoFactor(ops, repEmail);
 

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { env } from "@/lib/env";
 import { createTrackingGrant } from "@/lib/security/trackingGrant";
+import { clearRateLimitHits } from "@/server/repositories/rateLimitStore";
 import { GUEST } from "@/server/authz/actor";
 import { NotFoundError, OutOfCoverageError, ValidationError } from "@/server/errors";
 import {
@@ -152,6 +153,9 @@ describe.runIf(dbAvailable)("visit requests (Part 6)", () => {
       for (let i = 0; i < MAX_OPEN_REQUESTS_PER_MOBILE; i++) {
         ids.push((await createBookingRequest(GUEST, bookingInput())).bookingId);
       }
+      // The Part 11 rate limit (3 a day per mobile) would refuse first; this
+      // test is about the open-request rule, so forget the attempts.
+      await clearRateLimitHits();
       await expect(createBookingRequest(GUEST, bookingInput())).rejects.toThrow(
         TooManyOpenRequestsError,
       );

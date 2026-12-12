@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { NO_REFERRER_PATHS, STATIC_SECURITY_HEADERS } from "./src/lib/security/securityHeaders";
+
 /**
  * Development-only routes live in files named `page.dev.tsx`. They are part
  * of the app only when APP_ENV=development at build time, so they are never
@@ -18,13 +20,18 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "6mb" },
   },
   async headers() {
-    // Pages opened from emailed links carry a token in the URL: never send it
-    // on as a Referer. (Full security headers come in Part 12.)
-    const noReferrer = [{ key: "Referrer-Policy", value: "no-referrer" }];
-    return ["/verify-email", "/reset-password", "/invite"].map((source) => ({
-      source,
-      headers: noReferrer,
-    }));
+    // Security headers for every response, including static files that the
+    // proxy does not see. Pages and API routes also get them (with the
+    // per-request CSP) from src/proxy.ts. docs/SECURITY_HEADERS.md.
+    return [
+      { source: "/:path*", headers: [...STATIC_SECURITY_HEADERS] },
+      // Pages opened from emailed links carry a token in the URL: never send
+      // it on as a Referer.
+      ...NO_REFERRER_PATHS.map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
+    ];
   },
   turbopack: {
     rules: {

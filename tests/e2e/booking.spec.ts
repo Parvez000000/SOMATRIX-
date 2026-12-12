@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test, type TestInfo } from "@playwright/test";
+import { expect, type Page, test, type TestInfo } from "./fixtures";
 
 /** The one sentence the received page must say. "confirmed" may appear only inside it. */
 const NOT_CONFIRMED =

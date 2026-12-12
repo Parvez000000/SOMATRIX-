@@ -31,7 +31,14 @@ import {
 import { type Actor, GUEST } from "@/server/authz/actor";
 import { db, type Tx } from "@/server/db";
 import type { RequestContext } from "@/server/requestContext";
-import { enforceRateLimit, rateLimitKey } from "@/server/security/rateLimit";
+import { verifyBotCheck } from "@/lib/providers/botCheck";
+import {
+  enforceRateLimit,
+  rateLimit,
+  rateLimitCount,
+  rateLimitKey,
+} from "@/server/security/rateLimit";
+import { LOGIN_BOT_CHECK_AFTER } from "@/server/security/rateLimitConfig";
 
 import { writeAudit } from "./audit";
 import {
@@ -132,7 +139,7 @@ export function actorFromSession(s: ResolvedSession | null): Actor {
 
 export const loginSchema = z.strictObject({ email: emailSchema, password: loginPasswordSchema });
 
-export type LoginResult = { ok: false } | ({ ok: true } & NewSession);
+export type LoginResult = { ok: false; botCheck?: boolean } | ({ ok: true } & NewSession);
 
 /** Counts a failed attempt (password or 2FA) and locks the account progressively. */
 export async function recordAuthFailure(
@@ -180,14 +187,24 @@ export async function recordAuthFailure(
 export async function login(
   input: unknown,
   ctx: RequestContext,
-  opts: { now?: Date; previousToken?: string | null } = {},
+  opts: { now?: Date; previousToken?: string | null; botCheckToken?: string } = {},
 ): Promise<LoginResult> {
   const now = opts.now ?? new Date();
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return { ok: false };
   const { email, password } = parsed.data;
-  await enforceRateLimit("login", ctx.ipHash);
-  await enforceRateLimit("login", rateLimitKey("email", email));
+  const ipKey = ctx.ipHash ?? "unknown";
+  await enforceRateLimit("login", rateLimitKey("login", `${ipKey}|${email}`));
+
+  // Part 11: after repeated failures from this IP, a Turnstile check is required.
+  const failures = await rateLimitCount("loginFailure", ipKey);
+  if (failures >= LOGIN_BOT_CHECK_AFTER && !(await verifyBotCheck(opts.botCheckToken, "login"))) {
+    return { ok: false, botCheck: true };
+  }
+  const failed = async (): Promise<LoginResult> => {
+    await rateLimit("loginFailure", ipKey);
+    return { ok: false, botCheck: failures + 1 >= LOGIN_BOT_CHECK_AFTER };
+  };
 
   const user = await db.user.findUnique({
     where: { email },
@@ -210,7 +227,7 @@ export async function login(
       metadata: { reason: user ? "INACTIVE" : "UNKNOWN_EMAIL" },
       ...ctx,
     });
-    return { ok: false };
+    return failed();
   }
 
   if (user.lockedUntil && user.lockedUntil.getTime() > now.getTime()) {
@@ -222,12 +239,12 @@ export async function login(
       metadata: { reason: "LOCKED" },
       ...ctx,
     });
-    return { ok: false };
+    return failed();
   }
 
   if (!(await verifyPassword(user.passwordHash, password, env.PASSWORD_PEPPER))) {
     await recordAuthFailure(user.id, user.role, "PASSWORD", ctx, now);
-    return { ok: false };
+    return failed();
   }
 
   const stage = sessionStage({

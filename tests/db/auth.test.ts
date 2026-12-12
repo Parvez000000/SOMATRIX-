@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { testOutbox } from "@/lib/providers/email";
 import { hashToken } from "@/lib/security/tokens";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
+import { clearRateLimitHits } from "@/server/repositories/rateLimitStore";
 import {
   changePassword,
   requestPasswordReset,
@@ -162,14 +163,17 @@ describe.runIf(dbAvailable)("authentication", () => {
         now: T0,
       });
       const wrongPassword = await login({ email, password: "not the password" }, ctx, { now: T0 });
-      expect(wrongEmail).toEqual({ ok: false });
+      expect(wrongEmail).toEqual({ ok: false, botCheck: false });
       expect(wrongPassword).toEqual(wrongEmail);
       expect(await auditActions()).toEqual(["login.failure", "login.failure"]);
     });
 
     it("refuses deactivated and invited accounts with the same answer", async () => {
       const { email } = await makeAccount("PRACTITIONER", { status: "SUSPENDED" });
-      expect(await login({ email, password: PASSWORD }, ctx, { now: T0 })).toEqual({ ok: false });
+      expect(await login({ email, password: PASSWORD }, ctx, { now: T0 })).toEqual({
+        ok: false,
+        botCheck: false,
+      });
     });
 
     it("locks progressively after 5 failures, even for the right password", async () => {
@@ -184,8 +188,10 @@ describe.runIf(dbAvailable)("authentication", () => {
       expect(u.lockedUntil!.getTime() - T0.getTime()).toBe(1 * MIN);
       expect(await auditActions()).toContain("login.lockout");
 
+      // Part 11: 5 sign-ins per IP + email; this test is about account lockout.
+      await clearRateLimitHits();
       // Locked: the right password still fails, with the same answer.
-      expect(await login({ email, password: PASSWORD }, ctx, { now: at(30_000) })).toEqual({
+      expect(await login({ email, password: PASSWORD }, ctx, { now: at(30_000) })).toMatchObject({
         ok: false,
       });
 
@@ -194,6 +200,7 @@ describe.runIf(dbAvailable)("authentication", () => {
       u = await owner.user.findUniqueOrThrow({ where: { id: user.id } });
       expect(u.lockedUntil!.getTime() - at(2 * MIN).getTime()).toBe(2 * MIN);
 
+      await clearRateLimitHits();
       // After that lock ends, the right password works and resets the counter.
       const ok = await login({ email, password: PASSWORD }, ctx, { now: at(5 * MIN) });
       expect(ok.ok).toBe(true);
