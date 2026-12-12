@@ -24,6 +24,7 @@ export const BUSINESS_DETAILS: BusinessDetails = Object.freeze({
   legalName: "Legal entity name (NEEDS CONFIRMATION)",
   address: "Registered address, Delhi (NEEDS CONFIRMATION)",
   gst: "GST details: to be confirmed with an accountant (NEEDS CONFIRMATION)",
+  // launch-content-allow: marker (fallbacks for development only; both values are required in staging and production)
   phone: publicEnv.NEXT_PUBLIC_SUPPORT_PHONE ?? "Support phone (NEEDS CONFIRMATION)",
-  email: publicEnv.NEXT_PUBLIC_SUPPORT_EMAIL ?? "Support email (NEEDS CONFIRMATION)",
+  email: publicEnv.NEXT_PUBLIC_SUPPORT_EMAIL ?? "Support email (NEEDS CONFIRMATION)", // launch-content-allow: marker
 });

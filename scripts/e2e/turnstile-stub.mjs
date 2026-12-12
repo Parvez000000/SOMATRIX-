@@ -8,7 +8,11 @@
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.TURNSTILE_STUB_PORT ?? 3101);
-const SECRET = process.env.TURNSTILE_STUB_SECRET ?? "e2e-turnstile-secret";
+const SECRET = process.env.TURNSTILE_STUB_SECRET;
+if (!SECRET) {
+  console.error("Set TURNSTILE_STUB_SECRET (playwright.config.ts does this for each run).");
+  process.exit(1);
+}
 const TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
 createServer((req, res) => {

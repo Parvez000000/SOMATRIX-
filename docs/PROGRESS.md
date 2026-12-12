@@ -13,7 +13,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 9: Receipts, feedback, follow-up, privacy rights
 - [x] Part 10: Input safety
 - [x] Part 11: API hardening
-- [ ] Part 12: Config and deployment hardening
+- [x] Part 12: Config and deployment hardening
 - [ ] Part 13: Dependencies
 - [ ] Part 14: Security audit
 
@@ -231,11 +231,38 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   (scripts/e2e/turnstile-stub.mjs). The real widget has not been tried in this environment (Cloudflare is not
   reachable from it); try the booking form once with real keys on staging.
 
+- Part 12: release checks and deployment guide in docs/DEPLOYMENT.md. `check:env` and `check:launch-content` run
+  before every `npm run build` (prebuild) and `check:bundle` after it (postbuild), so local builds run them too.
+  A local build with placeholder content needs `ALLOW_PLACEHOLDER_CONTENT=true` beside `APP_ENV=development`.
+- Part 12: "development and production share a secret" is checked three ways, since one build cannot see another
+  stage's dashboard: a value committed in the repository, a `.env.development(.local)` file or `--compare-with`
+  file, and one-way fingerprints (`npm run check:env -- --fingerprints`) pasted into
+  `SECRET_FINGERPRINTS_OTHER_ENVS`. New non-app variable `SECRET_FINGERPRINTS_OTHER_ENVS` (read by check:env only).
+- Part 12: weak-value rules: placeholder words (changeme, example, your-, dummy...), random secrets at least 32 bytes
+  with 12+ distinct characters, provider keys at least 16 characters and URL passwords at least 16 characters
+  outside development, a password required in DATABASE_URL outside development, Cloudflare Turnstile test keys
+  refused outside development, one value reused for two secrets refused everywhere.
+- Part 12: the launch-content gate ignores code comments (customers never see them) and scans src (no tests or
+  `.dev.tsx` pages), prisma/seed.ts and /public. Exemptions are explicit `launch-content-allow:` comments with a
+  reason (the wet cupping guard, dev-only seed rows, env fallbacks that staging and production never use, the photo
+  placeholder, whose slots are checked in photoSlots.ts instead). Staff-facing admin pages are scanned too.
+- Part 12: outside development, errors logged with console.error/warn (Next.js's own included) lose their message,
+  keeping class, code and stack frames (`src/lib/security/logScrub.ts`). Prisma logs warnings/errors as events with
+  no message. `onRequestError` logs the error page reference (digest) with the request id. `console.log` is banned in
+  `src` by lint.
+- Part 12: the error page still shows Next's digest as the reference (a client error boundary cannot read the
+  request id); the log line ties it to the request id. The 404 page shows the request id.
+- Part 12: the e2e Turnstile stand-in secret is now random per run (check:bundle refused the committed one).
+- Part 12: CI has a new `release-checks` job: a staging-mode build with throwaway random secrets and a Redis service
+  (no database), then `check:exposed`. The `check` job runs `check:env` on `.env.example`. The e2e job builds through
+  the same checks and runs `check:exposed` against its development build.
+- Part 12: full-history secret scan with gitleaks 8.30.0 and trufflehog 3.92.4 (both downloaded from their GitHub
+  releases and checksum-verified): clean, nothing to rotate. See docs/DEPLOYMENT.md section 11.
+
 ## TODOs
 
 - Part 12/13: pin GitHub Actions to commit SHAs (currently actions/checkout@v5 and actions/setup-node@v5 tags).
-- Part 12: set NEXT_TELEMETRY_DISABLED=1 in deployment (already set in CI). (Security headers were done in Part 11.)
-- CI uses secretlint only; consider adding gitleaks (full git history scan) in CI. Locally the hook prefers gitleaks when installed.
+- Part 13: consider a gitleaks full-history scan in CI (it ran clean by hand in Part 12; CI uses secretlint).
 - Founders to provide NEXT_PUBLIC_SUPPORT_PHONE and NEXT_PUBLIC_SUPPORT_EMAIL (listed in docs/PLACEHOLDERS.md).
 - Part 2: a job to re-encrypt rows still on a retired key (key rotation step 3 in docs/DATABASE.md).
 - Part 2: add a CI check for schema drift (`prisma migrate diff` against a shadow database).
@@ -244,24 +271,29 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Founders: add real, consented photos for the photo slots (docs/PLACEHOLDERS.md).
 - Part 7/8: show practitioner photos to customers only through an authorized, logged route (today only the
   practitioner and ADMIN can open them).
-- Part 12: schedule `POST /api/cron/credential-expiry` daily; delete replaced photos and documents from storage
-  (old objects are kept, private, when a photo is replaced).
-- Part 12: add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
+- At deploy: schedule `POST /api/cron/credential-expiry` and `POST /api/cron/retention` daily (docs/DEPLOYMENT.md).
+- Delete replaced photos and documents from storage (old objects are kept, private, when a photo is replaced).
+- Add a scheduled clean-up of expired sessions and used tokens (login already drops a user's long-dead sessions).
 - Part 9+: an ADMIN way to complete or correct a visit the practitioner could not record in time (today it is
   handled by hand from the practitioner's issue).
 - Marking a charge as collected (not in the Part 9 spec).
 - Founders/accountant: confirm GST position and invoice rules; replace the receipt placeholders in
   `src/server/receipts/businessDetails.ts`.
 - Founders/legal: set `retentionDaysSensitive` and confirm what deletion must keep (NEEDS LEGAL REVIEW).
-- Part 12: schedule `POST /api/cron/retention` daily.
 - Anonymising does not cover contact messages or unlinked guest bookings with the same mobile number; handled by
   hand for now.
 - Part 7 follow-up: a success message disappears when its step leaves the "Next steps" list after the page
   refreshes; the status line and history show the result.
 - Founders: confirm adding `preload` to HSTS (Part 11 leaves it out; preloading is hard to undo).
-- Part 12: set TRUSTED_IP_HEADER for the chosen host (for example cf-connecting-ip behind Cloudflare), create the
+- At deploy: set TRUSTED_IP_HEADER for the chosen host (for example cf-connecting-ip behind Cloudflare), create the
   production Redis (Upstash, India region if offered) and real Turnstile keys, then run `npm run check:headers`
   against the live site and scan it with securityheaders.com and the Mozilla Observatory (docs/SECURITY_HEADERS.md).
 - Part 11 follow-up: a signed-in customer whose session expires and then submits a form gets the generic error page
   (the proxy answers the server action with 401) instead of the sign-in page.
 - Founders: choose the managed Postgres provider (India region). See docs/DATABASE.md "Hosting steps".
+- Founders: choose error monitoring (for example Sentry, scrubbed as in docs/DEPLOYMENT.md section 8) and an uptime
+  service; neither is installed.
+- Founders: replace the security.txt contact and every item `npm run check:launch-content -- --report` lists; until
+  then production builds fail by design.
+- Re-encryption job for rows on a retired FIELD_ENCRYPTION_KEY (still open from Part 2; key rotation step 5).
+- Server-side source maps (.next/server/*.map) are still built for stack traces; they are never served.

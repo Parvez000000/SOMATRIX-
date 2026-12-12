@@ -51,16 +51,23 @@ The full product brief and rules are in [CLAUDE.md](CLAUDE.md). Build progress i
 
 ## Scripts
 
-| Command                   | What it does                                |
-| ------------------------- | ------------------------------------------- |
-| `npm run dev`             | Start the dev server                        |
-| `npm run build`           | Production build                            |
-| `npm start`               | Run the production build                    |
-| `npm run lint`            | ESLint (no warnings allowed)                |
-| `npm run typecheck`       | Generate route types and run `tsc --noEmit` |
-| `npm test`                | Run Vitest once                             |
-| `npm run format`          | Format with Prettier                        |
-| `npm run secret-scan:all` | Scan every file for secrets with secretlint |
+| Command                        | What it does                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| `npm run dev`                  | Start the dev server                                                                 |
+| `npm run build`                | Production build (runs the release checks below first and after)                     |
+| `npm start`                    | Run the production build                                                             |
+| `npm run lint`                 | ESLint (no warnings allowed)                                                         |
+| `npm run typecheck`            | Generate route types and run `tsc --noEmit`                                          |
+| `npm test`                     | Run Vitest once                                                                      |
+| `npm run format`               | Format with Prettier                                                                 |
+| `npm run secret-scan:all`      | Scan every file for secrets with secretlint                                          |
+| `npm run check:env`            | Audit the environment (runs before build)                                            |
+| `npm run check:launch-content` | Fail on placeholder or forbidden content (runs before build; `-- --report` lists it) |
+| `npm run check:bundle`         | Fail if a secret or source map is in the build (runs after build)                    |
+| `npm run check:exposed`        | Start the build and check no private file or debug output is served                  |
+
+A local `npm run build` with today's placeholder content needs `ALLOW_PLACEHOLDER_CONTENT=true` next to
+`APP_ENV=development` in `.env.local` (see docs/DEPLOYMENT.md).
 
 ## Configuration and secrets
 

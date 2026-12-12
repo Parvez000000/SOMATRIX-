@@ -3,6 +3,8 @@
  * APP_ENV=development (see pageExtensions in next.config.ts), and it also
  * answers 404 at runtime in any other environment.
  */
+import "server-only";
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 

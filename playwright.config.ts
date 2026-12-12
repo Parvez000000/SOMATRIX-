@@ -14,6 +14,9 @@ const PORT = 3100;
 // One pepper per run, shared with the test workers (they inherit this
 // environment), so tests/e2e/operations.spec.ts can create a staff account.
 process.env.E2E_PASSWORD_PEPPER ??= randomBytes(32).toString("base64");
+// Part 12: a fresh Turnstile stand-in secret per run (never a value committed
+// in the repository, which npm run check:bundle refuses).
+process.env.E2E_TURNSTILE_SECRET ??= randomBytes(24).toString("hex");
 const baseURL = `http://localhost:${PORT}`;
 const admin =
   process.env.TEST_ADMIN_DATABASE_URL ?? "postgresql://postgres@localhost:5432/postgres";
@@ -39,6 +42,7 @@ export default defineConfig({
     {
       // Part 11: stand-in for Turnstile's siteverify API (tests/e2e/fixtures.ts).
       command: "node scripts/e2e/turnstile-stub.mjs",
+      env: { TURNSTILE_STUB_SECRET: process.env.E2E_TURNSTILE_SECRET },
       url: "http://127.0.0.1:3101/health",
       reuseExistingServer: !process.env.CI,
     },
@@ -57,12 +61,15 @@ export default defineConfig({
         FIELD_ENCRYPTION_KEY_ID: "e2e",
         PASSWORD_PEPPER: process.env.E2E_PASSWORD_PEPPER,
         NEXT_TELEMETRY_DISABLED: "1",
+        // Part 12: the build runs check:launch-content, which development
+        // builds may bypass only with this flag (real content is not in yet).
+        ALLOW_PLACEHOLDER_CONTENT: "true",
         // Part 11: each test sends its own X-Forwarded-For (tests/e2e/fixtures.ts).
         TRUSTED_IP_HEADER: "x-forwarded-for",
         // Turnstile on, checked against the local stand-in. The site key is
         // Cloudflare's documented always-pass test key (public by design).
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
-        TURNSTILE_SECRET_KEY: "e2e-turnstile-secret",
+        TURNSTILE_SECRET_KEY: process.env.E2E_TURNSTILE_SECRET,
         TURNSTILE_VERIFY_URL: "http://127.0.0.1:3101/siteverify",
       },
     },

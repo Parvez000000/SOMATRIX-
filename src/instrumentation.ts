@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /**
  * Runs once when a Next.js server instance starts. Loading the env module
  * here validates every variable before the first request, so a bad
@@ -21,6 +23,10 @@ export async function register() {
   }
 
   if (appEnv !== "development") {
+    // Part 12: error messages (which can quote personal data) never reach the logs.
+    const { installLogScrubbing } = await import("./lib/security/logScrub");
+    installLogScrubbing();
+
     let problems: string[];
     try {
       const { checkDatabasePrivileges } = await import("./server/repositories/dbPrivileges");
@@ -41,3 +47,25 @@ export async function register() {
     }
   }
 }
+
+/**
+ * Part 12: called by Next.js for every error thrown while rendering a page,
+ * a route handler or a server action. Logs one line that ties the error
+ * page's reference (the digest) to the request id, with the route and the
+ * error's class name only: never the message or stack, which can quote
+ * database arguments, form input or tokens. Customers only ever see the
+ * generic error page with the reference.
+ */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  const digest =
+    typeof error === "object" && error !== null && "digest" in error
+      ? String((error as { digest: unknown }).digest).slice(0, 40)
+      : "-";
+  const name = error instanceof Error ? error.name.replace(/[^\w]/g, "").slice(0, 40) : "unknown";
+  const rawId = request.headers["x-request-id"];
+  const requestId = typeof rawId === "string" && /^[0-9a-f-]{36}$/.test(rawId) ? rawId : "-";
+  const route = (context.routePath ?? "-").replace(/[^\w/[\]().@-]/g, "").slice(0, 120);
+  console.error(
+    `[request-error] reference=${digest} request=${requestId} route=${route} type=${context.routeType ?? "-"} error=${name}`,
+  );
+};

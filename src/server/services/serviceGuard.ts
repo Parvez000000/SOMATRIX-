@@ -8,6 +8,8 @@
  * or admin switch that turns it off. A database CHECK constraint repeats it.
  *
  * Dry cupping is allowed.
+ *
+ * launch-content-allow-file: forbidden-term (this module exists to block the term)
  */
 
 /** Stems that must never appear in a normalised service name or slug. */
