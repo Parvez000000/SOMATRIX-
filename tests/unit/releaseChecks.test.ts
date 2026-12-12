@@ -187,6 +187,12 @@ describe("check:env runtime audit", () => {
     expect(auditRuntime(prod).notes.join(" ")).toContain("SECRET_FINGERPRINTS_OTHER_ENVS");
   });
 
+  it("does not treat a connection URL without a password as a secret", () => {
+    const committed = (v: string) => v === "redis://127.0.0.1:6379";
+    const prod = stagingEnv({ RATE_LIMIT_REDIS_URL: "redis://127.0.0.1:6379" });
+    expect(auditRuntime(prod, { committedValues: committed }).problems).toEqual([]);
+  });
+
   it("prints fingerprints that never contain the value", () => {
     const env = stagingEnv();
     const fps = secretFingerprints(env).flatMap((s) => s.fingerprints);

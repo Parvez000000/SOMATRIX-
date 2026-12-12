@@ -122,8 +122,10 @@ export type RuntimeOptions = {
 /** The values of a secret variable that must be unique per stage. */
 export function secretParts(name: string, value: string): string[] {
   if ((URL_SECRETS as readonly string[]).includes(name)) {
+    // A connection URL without a password (local Redis, a private network
+    // host) carries nothing secret; only the password and the URL with it are.
     const pw = urlPassword(value);
-    return pw ? [value, pw] : [value];
+    return pw ? [value, pw] : [];
   }
   if (name === "FIELD_ENCRYPTION_OLD_KEYS") {
     return value
