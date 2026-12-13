@@ -31,6 +31,9 @@ test("every page has one h1, a main landmark and a working skip link", async ({ 
 test("buttons and links are at least 44 px tall", async ({ page }) => {
   for (const path of ALL_PUBLIC_PAGES) {
     await page.goto(path);
+    // Let the entrance animation (an 8 px slide) finish first: measuring a box
+    // mid-slide can give a fractional height such as 43.999 px for a 44 px link.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     const small = await page.evaluate(() =>
       [
         ...document.querySelectorAll<HTMLElement>(
