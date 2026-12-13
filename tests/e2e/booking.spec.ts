@@ -45,6 +45,9 @@ async function fillStep2(page: Page, pin = "110017") {
   await expect(page.getByRole("heading", { name: "Step 2 of 3: Where and when" })).toBeVisible();
   await page.getByLabel("Full address of the home").fill("Flat 4B, E2E Test Apartments");
   await page.getByLabel("Pin code").fill(pin);
+  // Locality is required and is filled in by the pin code check (a fetch), so
+  // wait for it on a covered pin code; clicking Continue sooner is a race.
+  if (pin === "110017") await expect(page.getByLabel("Locality")).toHaveValue("E2E test locality");
   const min = await page.getByLabel("Preferred date").getAttribute("min");
   await page.getByLabel("Preferred date").fill(min!);
   await page.getByLabel(/^Morning/).check();
