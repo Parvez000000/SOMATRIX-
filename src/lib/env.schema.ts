@@ -241,6 +241,35 @@ const alwaysRequired = z.object({
       error: "TURNSTILE_VERIFY_URL must be a http://localhost:<port>/ URL",
     }),
   NEXT_PUBLIC_SITE_NAME: z.string().min(1).default("SOMATRIX"),
+  /**
+   * Sign in with Google for customers (docs/AUTH.md). Optional in every
+   * APP_ENV: set both or neither. Without them the Google button is hidden.
+   */
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .optional()
+    .refine(
+      (v) => v === undefined || /^[A-Za-z0-9.-]{10,200}\.apps\.googleusercontent\.com$/.test(v),
+      {
+        error: "GOOGLE_CLIENT_ID must look like 1234-abc.apps.googleusercontent.com",
+      },
+    ),
+  GOOGLE_CLIENT_SECRET: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || /^[\x21-\x7e]{16,200}$/.test(v), {
+      error: "GOOGLE_CLIENT_SECRET must be the client secret from Google Cloud Console",
+    }),
+  /**
+   * Development and tests only: send Google sign-in to this local stand-in
+   * (its /authorize and /token paths) instead of Google.
+   */
+  GOOGLE_OAUTH_TEST_URL: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/.test(v), {
+      error: "GOOGLE_OAUTH_TEST_URL must be a http://localhost:<port> URL",
+    }),
 });
 
 /**
@@ -293,6 +322,7 @@ export const SECRET_ENV_NAMES = Object.freeze([
   "CRON_SECRET",
   "RATE_LIMIT_REDIS_URL",
   "RATE_LIMIT_REDIS_TOKEN",
+  "GOOGLE_CLIENT_SECRET",
 ] as const);
 
 /** Variables that are not secret (configuration, flags and public values). */
@@ -310,6 +340,8 @@ export const NON_SECRET_ENV_NAMES = Object.freeze([
   "CORS_ALLOWED_ORIGINS",
   "TURNSTILE_VERIFY_URL",
   "NEXT_PUBLIC_SITE_NAME",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_OAUTH_TEST_URL",
   "EMAIL_FROM",
   "STORAGE_ENDPOINT",
   "STORAGE_BUCKET",
@@ -371,6 +403,11 @@ export function parseServerEnv(source: RawEnv): ServerEnv {
         "ALLOW_PLACEHOLDER_CONTENT may be true only when APP_ENV is development or staging",
       );
     }
+    if (Boolean(b.GOOGLE_CLIENT_ID) !== Boolean(b.GOOGLE_CLIENT_SECRET)) {
+      problems.push(
+        "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together (or both left empty)",
+      );
+    }
     if (b.FIELD_ENCRYPTION_OLD_KEYS) {
       const ids = parseOldKeys(b.FIELD_ENCRYPTION_OLD_KEYS)?.map((k) => k.id) ?? [];
       if (ids.includes(b.FIELD_ENCRYPTION_KEY_ID)) {
@@ -398,6 +435,9 @@ export function parseServerEnv(source: RawEnv): ServerEnv {
       }
       if (b.TURNSTILE_VERIFY_URL) {
         problems.push("TURNSTILE_VERIFY_URL may be set only when APP_ENV is development");
+      }
+      if (b.GOOGLE_OAUTH_TEST_URL) {
+        problems.push("GOOGLE_OAUTH_TEST_URL may be set only when APP_ENV is development");
       }
       // Database hardening (docs/DATABASE.md): TLS required and never a superuser login.
       const db = new URL(b.DATABASE_URL);

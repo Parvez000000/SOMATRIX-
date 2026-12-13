@@ -97,6 +97,11 @@ enum InitiatedBy {
   SOMATRIX
 }
 
+/// Outside sign-in providers a CUSTOMER can link (docs/AUTH.md, "Sign in with Google").
+enum OAuthProvider {
+  GOOGLE
+}
+
 enum ConsentSource {
   FORM
   CALL
@@ -269,6 +274,23 @@ model User {
   bookings                Booking[]                @relation("BookingCustomer")
   consentRecords          ConsentRecord[]          @relation("ConsentUser")
   dataRequests            DataRequest[]            @relation("DataRequestUser")
+  oauthIdentities         OAuthIdentity[]
+}
+
+/// A Google account linked to a CUSTOMER. Matched by the provider's stable
+/// subject id, never by email alone. One per provider per user.
+model OAuthIdentity {
+  id         String        @id @default(uuid()) @db.Uuid
+  userId     String        @db.Uuid
+  provider   OAuthProvider
+  /// The provider's stable account id ("sub" claim).
+  subject    String        @db.VarChar(255)
+  createdAt  DateTime      @default(now())
+  lastUsedAt DateTime?
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
 }
 
 model RecoveryCode {

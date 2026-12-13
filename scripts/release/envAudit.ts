@@ -177,6 +177,9 @@ export function auditRuntime(
         "CORS_ALLOWED_ORIGINS",
         "TURNSTILE_VERIFY_URL",
         "MIGRATION_DATABASE_URL",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "GOOGLE_OAUTH_TEST_URL",
       ];
       if (!optional.includes(name)) problems.push(`${name} is set but empty`);
     }

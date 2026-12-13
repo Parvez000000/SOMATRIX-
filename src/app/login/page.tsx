@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { loginAction } from "@/app/_actions/auth";
+import { GoogleSignInButton, GoogleSignInMessage } from "@/components/auth/GoogleSignIn";
 import { Field, Form, FormBotCheck, Hidden } from "@/components/forms/Form";
 import { Loading, PageShell } from "@/components/PageShell";
 
@@ -47,6 +48,7 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
             : "You have been signed out."}
         </p>
       ) : null}
+      <GoogleSignInMessage reason={sp.google} />
       <Form action={loginAction} submitLabel="Sign in">
         <Field
           name="email"
@@ -59,6 +61,7 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
         <Hidden name="next" value={next} />
         <FormBotCheck action="login" onlyWhenAsked />
       </Form>
+      <GoogleSignInButton next={next} intro="Customers can also sign in with a Google account." />
     </>
   );
 }

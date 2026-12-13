@@ -35,6 +35,8 @@ export const RATE_LIMITS = {
    */
   passwordChange: { limit: 5, windowMs: 15 * MINUTE, per: "account" },
   signup: { limit: 5, windowMs: HOUR, per: "IP" },
+  /** Coming back from Google (Sign in with Google, customers only). */
+  googleSignIn: { limit: 20, windowMs: 15 * MINUTE, per: "IP" },
   passwordReset: { limit: 3, windowMs: HOUR, per: "email" },
   /** A looser IP limit beside the per-email one, so one IP cannot spray many addresses. */
   passwordResetIp: { limit: 20, windowMs: HOUR, per: "IP" },

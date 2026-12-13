@@ -85,7 +85,8 @@ function checkCsp(path, h, nonces) {
     "frame-src": [TURNSTILE],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    "form-action": ["'self'"],
+    // Sign in with Google: the no-JavaScript redirect after "Continue with Google".
+    "form-action": ["'self'", "https://accounts.google.com"],
     "frame-ancestors": ["'none'"],
   };
   for (const [name, values] of Object.entries(want)) {

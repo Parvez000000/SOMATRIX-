@@ -179,7 +179,11 @@ export async function resendVerification(
 
 // ------------------------------------------------------------------ password reset
 
-/** Emails a reset link when an active account with a password exists. Generic answer. */
+/**
+ * Emails a reset link when an active account with a password exists, or a
+ * customer account that signs in with Google (so it can add a password).
+ * Generic answer either way.
+ */
 export async function requestPasswordReset(
   input: unknown,
   ctx: RequestContext,
@@ -191,9 +195,18 @@ export async function requestPasswordReset(
   await enforceRateLimit("passwordReset", rateLimitKey("email", parsed.data.email));
   const user = await db.user.findUnique({
     where: { email: parsed.data.email },
-    select: { id: true, email: true, status: true, passwordHash: true },
+    select: {
+      id: true,
+      email: true,
+      status: true,
+      role: true,
+      passwordHash: true,
+      _count: { select: { oauthIdentities: true } },
+    },
   });
-  if (!user || user.status !== "ACTIVE" || !user.passwordHash) return { ok: true };
+  if (!user || user.status !== "ACTIVE") return { ok: true };
+  const googleCustomer = user.role === "CUSTOMER" && user._count.oauthIdentities > 0;
+  if (!user.passwordHash && !googleCustomer) return { ok: true };
   const token = generateToken();
   await db.$transaction(async (tx) => {
     await tx.passwordResetToken.updateMany({

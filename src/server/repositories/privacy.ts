@@ -139,6 +139,7 @@ export async function exportCustomerData(
         select: { type: true, policyVersion: true, acceptedAt: true, withdrawnAt: true },
       },
       dataRequests: { select: { type: true, status: true, createdAt: true } },
+      oauthIdentities: { select: { provider: true, createdAt: true } },
     },
   });
   if (!user) throw new NotFoundError();
@@ -178,6 +179,10 @@ export async function exportCustomerData(
       mobile: user.mobileE164,
       emailVerifiedAt: iso(user.emailVerifiedAt),
       createdAt: user.createdAt.toISOString(),
+      linkedSignIns: user.oauthIdentities.map((i) => ({
+        provider: i.provider,
+        linkedAt: i.createdAt.toISOString(),
+      })),
     },
     consents: [...user.consentRecords, ...bookings.flatMap((b) => b.consentRecords)].map((c) => ({
       type: c.type,
@@ -387,6 +392,7 @@ export async function anonymiseForDataRequest(
       await tx.session.deleteMany({ where: { userId: dr.userId } });
       await tx.emailVerificationToken.deleteMany({ where: { userId: dr.userId } });
       await tx.passwordResetToken.deleteMany({ where: { userId: dr.userId } });
+      await tx.oAuthIdentity.deleteMany({ where: { userId: dr.userId } });
       await tx.user.update({
         where: { id: dr.userId },
         data: {

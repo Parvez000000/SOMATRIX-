@@ -17,6 +17,9 @@ process.env.E2E_PASSWORD_PEPPER ??= randomBytes(32).toString("base64");
 // Part 12: a fresh Turnstile stand-in secret per run (never a value committed
 // in the repository, which npm run check:bundle refuses).
 process.env.E2E_TURNSTILE_SECRET ??= randomBytes(24).toString("hex");
+// Sign in with Google, against a local stand-in (scripts/e2e/google-stub.mjs).
+const GOOGLE_CLIENT_ID = "e2e-test-client.apps.googleusercontent.com";
+process.env.E2E_GOOGLE_SECRET ??= randomBytes(24).toString("hex");
 const baseURL = `http://localhost:${PORT}`;
 const admin =
   process.env.TEST_ADMIN_DATABASE_URL ?? "postgresql://postgres@localhost:5432/postgres";
@@ -53,6 +56,15 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      command: "node scripts/e2e/google-stub.mjs",
+      env: {
+        GOOGLE_STUB_CLIENT_ID: GOOGLE_CLIENT_ID,
+        GOOGLE_STUB_CLIENT_SECRET: process.env.E2E_GOOGLE_SECRET,
+      },
+      url: "http://127.0.0.1:3102/health",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       command: `npm run build && npx next start -p ${PORT}`,
       url: `${baseURL}/robots.txt`,
       timeout: 300_000,
@@ -77,6 +89,9 @@ export default defineConfig({
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
         TURNSTILE_SECRET_KEY: process.env.E2E_TURNSTILE_SECRET,
         TURNSTILE_VERIFY_URL: "http://127.0.0.1:3101/siteverify",
+        GOOGLE_CLIENT_ID,
+        GOOGLE_CLIENT_SECRET: process.env.E2E_GOOGLE_SECRET,
+        GOOGLE_OAUTH_TEST_URL: "http://127.0.0.1:3102",
       },
     },
   ],

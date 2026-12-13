@@ -69,6 +69,41 @@ code use and regeneration, invitations sent and accepted, role changes, deactiva
 out of all devices, and every staff view of a customer's address or mobile number. Entries hold ids and codes
 only, never emails, passwords, tokens or IP addresses (IPs are stored as a keyed hash).
 
+## Sign in with Google (customers only)
+
+Added after Part 14; setup steps for the founders are in docs/GOOGLE_SIGN_IN.md.
+
+- **Who:** CUSTOMER accounts only. ADMIN, REPRESENTATIVE and PRACTITIONER accounts keep email + password (+ 2FA),
+  because Google sign-in would skip the two-step codes that admins and reps need. A staff email coming back from
+  Google is refused with a clear message and audit-logged (`login.failure`, `method: GOOGLE`, `reason: STAFF`).
+- **Protocol:** OpenID Connect authorization code flow with PKCE (S256), `state` and `nonce`; scopes `openid email
+profile` only. No new dependencies (`src/lib/providers/google.ts`, pure parts in `src/lib/security/oauthFlow.ts`).
+  The ID token comes straight from Google's token endpoint over TLS in exchange for the client secret, so (OIDC Core
+  3.1.3.7 item 6) TLS stands in for the signature check; issuer, audience, authorized party, expiry, issue time and
+  nonce are all checked, and Google must say `email_verified`.
+- **No state change on GET:** "Continue with Google" is a POST (`googleStartAction`) that stores the state, PKCE
+  verifier, nonce and return path in a signed (HMAC, key derived from SESSION_SECRET), HttpOnly, `__Host-` cookie
+  for 10 minutes, then redirects to Google. Google returns to `/login/google` (GET), which only shows a form that
+  posts the code (automatically with JavaScript). `googleFinishAction` acts only when `state` matches this browser's
+  flow cookie, which stops login CSRF; the cookie is single use.
+- **Matching:** by Google's stable subject id (`OAuthIdentity`, unique per provider and per user), never by email
+  alone. First sign-in with an email that already has a CUSTOMER account links Google to it (`oauth.linked`). If that
+  account had never confirmed its email, its password is removed, its open links are spent and its sessions revoked
+  (`passwordRemoved: true`), so someone who signed up with another person's address cannot keep it. A customer
+  already linked to a different Google account is refused.
+- **New customers** finish a short form at `/signup/google` (name, optional mobile, privacy notice consent). The
+  identity waits in a signed 15-minute cookie; nothing is stored until they submit. The account is created with a
+  confirmed email and no password.
+- **Sessions:** the same customer session as a password sign-in (new token, previous one revoked). If a customer has
+  turned on 2FA they still pass it. Google sign-in neither checks nor counts towards the password lockout.
+- **Passwords:** a Google-only customer can add a password through "Forgot your password" (reset links are sent to
+  customers who have Google linked even without a password). On `/security` a customer can disconnect Google only by
+  typing their current password (`oauth.unlinked`), so they are never locked out.
+- **Privacy:** anonymising a customer deletes their linked identities; their data export lists them.
+- **Config:** `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, optional in every APP_ENV but only as a pair.
+  `GOOGLE_OAUTH_TEST_URL` (development only) points at the e2e stand-in `scripts/e2e/google-stub.mjs`.
+- **CSP:** `form-action` also allows `https://accounts.google.com`, for the no-JavaScript redirect after the POST.
+
 ## Email in development
 
 Without `EMAIL_API_KEY` in development, emails are written to the gitignored `.dev-outbox/` folder (never to

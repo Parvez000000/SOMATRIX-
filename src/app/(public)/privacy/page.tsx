@@ -25,6 +25,11 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li>Your name and mobile number, and your email address if you create an account.</li>
+        <li>
+          If you choose Continue with Google: your name, email address and an account number from
+          Google. We do not receive your Google password or anything else from your Google account.
+          (NEEDS LEGAL REVIEW)
+        </li>
         <li>Who the visit is for: their name and age group.</li>
         <li>The home address, locality, pin code, any landmark and access instructions.</li>
         <li>

@@ -7,6 +7,12 @@
 
 /** The only third-party host the browser may load from: Cloudflare Turnstile. */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+/**
+ * "Continue with Google" posts to this site, which answers with a redirect to
+ * Google's sign-in page. Without JavaScript that redirect follows a form
+ * submission, so form-action must allow Google's sign-in origin.
+ */
+const GOOGLE_SIGN_IN_ORIGIN = "https://accounts.google.com";
 
 /**
  * React's streaming runtime writes one fixed inline script into prerendered
@@ -53,7 +59,7 @@ export function buildCsp({ nonce, dev, https }: CspOptions): string {
     ["frame-src", TURNSTILE_ORIGIN],
     ["object-src", "'none'"],
     ["base-uri", "'self'"],
-    ["form-action", "'self'"],
+    ["form-action", "'self'", GOOGLE_SIGN_IN_ORIGIN],
     ["frame-ancestors", "'none'"],
     ["manifest-src", "'self'"],
     ["worker-src", "'self'"],

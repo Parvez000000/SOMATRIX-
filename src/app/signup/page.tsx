@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { signupAction } from "@/app/_actions/auth";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignIn";
 import { Checkbox, Field, Form, FormBotCheck } from "@/components/forms/Form";
 import { PageShell } from "@/components/PageShell";
 
@@ -14,6 +15,8 @@ export default function SignupPage() {
         An account is optional. You can book a home visit without one. With an account you can see
         your requests in one place.
       </p>
+      <GoogleSignInButton intro="Quickest: use your Google account. No new password to remember." />
+      <h2 className="mt-10 text-2xl font-semibold">Or create an account with your email</h2>
       <Form
         action={signupAction}
         submitLabel="Create account"
