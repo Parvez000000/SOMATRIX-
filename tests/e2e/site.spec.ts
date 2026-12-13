@@ -23,6 +23,20 @@ test.describe("Services page", () => {
   });
 });
 
+test.describe("site header", () => {
+  test("offers Sign in next to the booking button, on phones inside the menu", async ({ page }) => {
+    await page.goto("/");
+    const header = page.getByRole("banner");
+    const menu = header.getByRole("button", { name: "Menu" });
+    if (await menu.isVisible()) await menu.click();
+    const signIn = header.getByRole("link", { name: "Sign in", exact: true });
+    await expect(signIn).toBeVisible();
+    await signIn.click();
+    await page.waitForURL("**/login");
+    await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
+  });
+});
+
 test.describe("pin code check", () => {
   test("says when a pin code is covered, with the locality", async ({ page }) => {
     await page.goto("/");

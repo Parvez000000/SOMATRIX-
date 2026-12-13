@@ -28,8 +28,30 @@ export function NavLink({ href, children }: { href: string; children: ReactNode 
   );
 }
 
+/** A full-width entry in the phone and tablet menu. */
+export function MobileNavLink({ href, children }: { href: string; children: ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <Link
+      href={href}
+      aria-current={isCurrent(pathname, href) ? "page" : undefined}
+      className="flex min-h-13 items-center justify-between py-3 text-lg font-semibold text-ink aria-[current=page]:text-sage-700"
+    >
+      {children}
+      <Icon name="arrowRight" className="size-5 text-muted" />
+    </Link>
+  );
+}
+
 /** Phone and tablet menu: a plain disclosure button, closes after navigating. */
-export function MobileMenu({ items }: { items: readonly { href: string; label: string }[] }) {
+export function MobileMenu({
+  items,
+  extra,
+}: {
+  items: readonly { href: string; label: string }[];
+  /** One more entry after the main items (the sign-in or account link). */
+  extra?: ReactNode;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
@@ -67,16 +89,10 @@ export function MobileMenu({ items }: { items: readonly { href: string; label: s
         <ul className="mx-auto flex max-w-6xl flex-col divide-y divide-line">
           {items.map((item) => (
             <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
-                className="flex min-h-13 items-center justify-between py-3 text-lg font-semibold text-ink aria-[current=page]:text-sage-700"
-              >
-                {item.label}
-                <Icon name="arrowRight" className="size-5 text-muted" />
-              </Link>
+              <MobileNavLink href={item.href}>{item.label}</MobileNavLink>
             </li>
           ))}
+          {extra ? <li>{extra}</li> : null}
         </ul>
       </nav>
     </div>

@@ -219,6 +219,14 @@ test.describe("signed-in customer", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/account");
 
+    // The public header now offers the account instead of "Sign in" (phone menu).
+    await page.goto("/");
+    await page.getByRole("banner").getByRole("button", { name: "Menu" }).click();
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Your account" }),
+    ).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toHaveCount(0);
+
     const reference = await sendRequest(page, info, uniqueMobile());
     await page.getByRole("link", { name: "Go to your account" }).click();
     await expect(page.locator("main:visible").getByText(reference).first()).toBeVisible();

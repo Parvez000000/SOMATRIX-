@@ -1,3 +1,4 @@
+import { AccountLink } from "@/components/site/AccountLink";
 import { BOOK_HREF, BOOK_LABEL, MAIN_NAV } from "@/components/site/nav";
 
 import { ButtonLink } from "./Button";
@@ -18,10 +19,11 @@ export function SiteHeader() {
             ))}
           </ul>
         </nav>
-        <div className="hidden lg:block">
+        <div className="hidden items-center gap-2 lg:flex">
+          <AccountLink />
           <ButtonLink href={BOOK_HREF}>{BOOK_LABEL}</ButtonLink>
         </div>
-        <MobileMenu items={MAIN_NAV} />
+        <MobileMenu items={MAIN_NAV} extra={<AccountLink mobile />} />
       </div>
     </header>
   );

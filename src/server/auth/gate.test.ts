@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Role } from "@/generated/prisma/enums";
 
-import { gateDecision, safeNextPath } from "./gate";
+import { accountLinkFor, gateDecision, safeNextPath } from "./gate";
 
 const active = (role: Role) => ({ role, stage: "ACTIVE" as const });
 
@@ -70,5 +70,26 @@ describe("safe redirect after login", () => {
     expect(safeNextPath("https://evil.example", "ADMIN")).toBe("/admin");
     expect(safeNextPath(undefined, "REPRESENTATIVE")).toBe("/ops");
     expect(safeNextPath("/admin/users", "ADMIN")).toBe("/admin/users");
+  });
+});
+
+describe("header account link", () => {
+  it("offers sign in to visitors and to sessions still waiting for 2FA", () => {
+    expect(accountLinkFor(null)).toEqual({ href: "/login", label: "Sign in" });
+    expect(accountLinkFor({ role: "ADMIN", stage: "MFA_CHALLENGE" })).toEqual({
+      href: "/login",
+      label: "Sign in",
+    });
+    expect(accountLinkFor({ role: "PRACTITIONER", stage: "MFA_ENROLMENT" }).href).toBe("/login");
+  });
+
+  it("sends signed-in users to their own area", () => {
+    expect(accountLinkFor(active("CUSTOMER"))).toEqual({ href: "/account", label: "Your account" });
+    expect(accountLinkFor(active("PRACTITIONER"))).toEqual({
+      href: "/practitioner",
+      label: "Staff area",
+    });
+    expect(accountLinkFor(active("REPRESENTATIVE")).href).toBe("/ops");
+    expect(accountLinkFor(active("ADMIN")).href).toBe("/admin");
   });
 });
