@@ -63,6 +63,19 @@ export function gateDecision(
 }
 
 /** Where each role lands after signing in. */
+/**
+ * The account link in the public site header: "Sign in" unless fully signed
+ * in (a session still waiting for 2FA counts as signed out here).
+ */
+export function accountLinkFor(session: { role: Role; stage: SessionStage } | null): {
+  href: string;
+  label: string;
+} {
+  if (!session || session.stage !== "ACTIVE") return { href: "/login", label: "Sign in" };
+  if (session.role === "CUSTOMER") return { href: "/account", label: "Your account" };
+  return { href: homePathFor(session.role), label: "Staff area" };
+}
+
 export function homePathFor(role: Role): string {
   switch (role) {
     case "ADMIN":
