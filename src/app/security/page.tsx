@@ -7,6 +7,7 @@ import {
   disableMfaAction,
   logoutAllAction,
   regenerateRecoveryCodesAction,
+  unlinkGoogleAction,
 } from "@/app/_actions/auth";
 import { Field, Form } from "@/components/forms/Form";
 import { Loading, PageShell } from "@/components/PageShell";
@@ -15,6 +16,7 @@ import { MFA_ALLOWED_ROLES, MFA_REQUIRED_ROLES } from "@/server/auth/policy";
 import { requireActiveSession } from "@/server/auth/session";
 import { actorFromSession } from "@/server/repositories/sessions";
 import { countUnusedRecoveryCodes } from "@/server/repositories/mfa";
+import { signInMethods } from "@/server/repositories/oauth";
 
 export const metadata: Metadata = { title: "Sign-in and security", robots: { index: false } };
 
@@ -32,31 +34,78 @@ async function Security() {
   const unused = session.totpEnabled ? await countUnusedRecoveryCodes(actor) : 0;
   const mfaRequired = MFA_REQUIRED_ROLES.includes(session.role);
   const mfaAllowed = MFA_ALLOWED_ROLES.includes(session.role);
+  const methods = await signInMethods(session);
   return (
     <>
       <SignedInBar name={session.name} roleLabel={ROLE_LABELS[session.role]} />
       <PageShell title="Sign-in and security">
         <section className="mt-8" aria-labelledby="pw">
           <h2 id="pw" className="text-2xl font-semibold">
-            Change your password
+            {methods.hasPassword ? "Change your password" : "Password"}
           </h2>
-          <p className="mt-2 max-w-prose">Changing it signs you out on your other devices.</p>
-          <Form action={changePasswordAction} submitLabel="Change password">
-            <Field
-              name="currentPassword"
-              label="Current password"
-              type="password"
-              autoComplete="current-password"
-            />
-            <Field
-              name="password"
-              label="New password"
-              type="password"
-              autoComplete="new-password"
-              helper="At least 10 characters."
-            />
-          </Form>
+          {methods.hasPassword ? (
+            <>
+              <p className="mt-2 max-w-prose">Changing it signs you out on your other devices.</p>
+              <Form action={changePasswordAction} submitLabel="Change password">
+                <Field
+                  name="currentPassword"
+                  label="Current password"
+                  type="password"
+                  autoComplete="current-password"
+                />
+                <Field
+                  name="password"
+                  label="New password"
+                  type="password"
+                  autoComplete="new-password"
+                  helper="At least 10 characters."
+                />
+              </Form>
+            </>
+          ) : (
+            <p className="mt-2 max-w-prose">
+              You sign in with Google, so this account has no password. To add one, use{" "}
+              <Link className="text-[#3E5849] underline" href="/forgot-password">
+                Forgot your password
+              </Link>{" "}
+              and we will email you a link to set it.
+            </p>
+          )}
         </section>
+
+        {session.role === "CUSTOMER" ? (
+          <section className="mt-12" aria-labelledby="google">
+            <h2 id="google" className="text-2xl font-semibold">
+              Google sign-in
+            </h2>
+            {!methods.googleLinked ? (
+              <p className="mt-2 max-w-prose">
+                Not connected. You can connect Google by choosing Continue with Google on the
+                sign-in page with the same email address.
+              </p>
+            ) : methods.hasPassword ? (
+              <>
+                <p className="mt-2 max-w-prose">
+                  Your account is connected to Google. If you disconnect it, sign in with your email
+                  and password instead.
+                </p>
+                <Form action={unlinkGoogleAction} submitLabel="Disconnect Google" secondary>
+                  <Field
+                    name="currentPassword"
+                    label="Current password"
+                    type="password"
+                    autoComplete="current-password"
+                  />
+                </Form>
+              </>
+            ) : (
+              <p className="mt-2 max-w-prose">
+                Your account is connected to Google. To disconnect it, first add a password (see
+                above), so you can still sign in afterwards.
+              </p>
+            )}
+          </section>
+        ) : null}
 
         {mfaAllowed ? (
           <section className="mt-12" aria-labelledby="mfa">

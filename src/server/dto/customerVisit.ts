@@ -67,6 +67,8 @@ export interface CustomerDataExportDTO {
     mobile: string | null;
     emailVerifiedAt: string | null;
     createdAt: string;
+    /** Outside sign-in accounts linked to this one (for example Google). */
+    linkedSignIns: { provider: string; linkedAt: string }[];
   };
   consents: {
     type: string;

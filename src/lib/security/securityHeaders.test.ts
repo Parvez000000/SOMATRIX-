@@ -28,7 +28,8 @@ describe("buildCsp", () => {
     expect(prod.get("connect-src")).toEqual(["'self'"]);
     expect(prod.get("object-src")).toEqual(["'none'"]);
     expect(prod.get("base-uri")).toEqual(["'self'"]);
-    expect(prod.get("form-action")).toEqual(["'self'"]);
+    // Google's sign-in page, for "Continue with Google" without JavaScript.
+    expect(prod.get("form-action")).toEqual(["'self'", "https://accounts.google.com"]);
     expect(prod.get("frame-ancestors")).toEqual(["'none'"]);
     expect(prod.has("upgrade-insecure-requests")).toBe(true);
   });

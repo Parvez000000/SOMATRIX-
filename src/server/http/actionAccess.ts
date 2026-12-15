@@ -58,6 +58,10 @@ export const ACTION_ACCESS: Readonly<Record<string, ActionAccess>> = {
   changePasswordAction: ACTIVE,
   regenerateRecoveryCodesAction: ACTIVE,
   disableMfaAction: ACTIVE,
+  googleStartAction: PUBLIC,
+  googleFinishAction: PUBLIC,
+  completeGoogleSignupAction: PUBLIC,
+  unlinkGoogleAction: CUSTOMER,
   // src/app/_actions/availability.ts (a practitioner only for their own record)
   addRuleAction: roles("PRACTITIONER", "REPRESENTATIVE", "ADMIN"),
   removeRuleAction: roles("PRACTITIONER", "REPRESENTATIVE", "ADMIN"),

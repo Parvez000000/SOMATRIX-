@@ -98,6 +98,9 @@ test.describe("pin code check", () => {
 test.describe("contact form", () => {
   test("shows plain errors, then sends the message", async ({ page }) => {
     await page.goto("/contact");
+    // The server checks the Turnstile token before the fields, so wait until the
+    // widget has handed one out; submitting sooner gets the security-check error.
+    await expect(page.locator('input[name="botCheckToken"]')).not.toHaveValue("");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Please check the form")).toBeVisible();
     await expect(page.getByText(/Your name is required/)).toBeVisible();

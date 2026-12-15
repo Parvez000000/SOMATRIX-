@@ -292,6 +292,38 @@ describe("parseServerEnv", () => {
       );
     });
 
+    it("treats Google sign-in keys as optional, but only as a pair", () => {
+      const id = "1234-abcdef.apps.googleusercontent.com";
+      const secret = "GOCSPX-abcdefghijklmnopqrstuvwx";
+      expect(parseServerEnv(prodEnv).GOOGLE_CLIENT_ID).toBeUndefined();
+      const both = parseServerEnv({
+        ...prodEnv,
+        GOOGLE_CLIENT_ID: id,
+        GOOGLE_CLIENT_SECRET: secret,
+      });
+      expect(both.GOOGLE_CLIENT_ID).toBe(id);
+      const pair =
+        "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together (or both left empty)";
+      expect(problemsFor({ ...prodEnv, GOOGLE_CLIENT_ID: id })).toContain(pair);
+      expect(problemsFor({ ...devEnv, GOOGLE_CLIENT_SECRET: secret })).toContain(pair);
+      expect(
+        problemsFor({ ...prodEnv, GOOGLE_CLIENT_ID: "my-app", GOOGLE_CLIENT_SECRET: secret }),
+      ).toContain("GOOGLE_CLIENT_ID must look like 1234-abc.apps.googleusercontent.com");
+    });
+
+    it("allows the local Google stand-in only in development", () => {
+      const url = "http://localhost:3102";
+      expect(parseServerEnv({ ...devEnv, GOOGLE_OAUTH_TEST_URL: url }).GOOGLE_OAUTH_TEST_URL).toBe(
+        url,
+      );
+      expect(problemsFor({ ...prodEnv, GOOGLE_OAUTH_TEST_URL: url })).toContain(
+        "GOOGLE_OAUTH_TEST_URL may be set only when APP_ENV is development",
+      );
+      expect(
+        problemsFor({ ...devEnv, GOOGLE_OAUTH_TEST_URL: "https://accounts.evil.example" }),
+      ).toContain("GOOGLE_OAUTH_TEST_URL must be a http://localhost:<port> URL");
+    });
+
     it("allows APP_ENV=development only with a local APP_URL (Part 14, F-05)", () => {
       const message =
         "APP_ENV=development is allowed only with a local APP_URL (localhost or a private network address)";

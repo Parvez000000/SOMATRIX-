@@ -16,8 +16,14 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 12: Config and deployment hardening
 - [x] Part 13: Dependencies
 - [x] Part 14: Security audit
+- [x] Extra: Sign in with Google for customers (docs/AUTH.md, setup in docs/GOOGLE_SIGN_IN.md)
 
 ## Assumptions
+
+- Sign in with Google (approved by Gursimar 2026-12-13): customers only; staff stay on email, password and 2FA. A
+  first Google sign-in links to an existing customer with the same email; if that account never confirmed its email,
+  its password is removed. Google sign-in does not count towards, or check, the password lockout (Google has already
+  checked the person). Keys optional in every APP_ENV; the button is hidden without them.
 
 - Booking reference display format: the brief's paste showed a garbled separator; assumed a hyphen (SOM-XXXXX-XXXXX). NEEDS CONFIRMATION.
 - Part 1: provider keys (`EMAIL_*`, `STORAGE_*`, TURNSTILE_SECRET_KEY, CRON_SECRET, RATE_LIMIT_REDIS_URL) and the public support/Turnstile values are optional only when APP_ENV=development. They are required in staging as well as production, so staging mirrors production. Confirmed by Gursimar on 2026-12-10.
@@ -292,6 +298,10 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 14: the e2e API walk now tries every wrong role, not only the first.
 
 ## TODOs
+
+- Sign in with Google: founders create the Google OAuth clients (local and production) and set
+  GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (docs/GOOGLE_SIGN_IN.md); publish the Google app before launch.
+- Sign in with Google: confirm the privacy notice wording about data received from Google (NEEDS LEGAL REVIEW).
 
 - Part 14: consider a gitleaks full-history scan in CI (it ran clean by hand in Part 12; CI uses secretlint).
 - Dependencies: remove the `effect` override once Prisma ships a fixed version; move to TypeScript 7 once

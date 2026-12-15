@@ -43,7 +43,8 @@ put `ALLOW_PLACEHOLDER_CONTENT=true` in `.env.local` next to `APP_ENV=developmen
 
 Secret variables (one value per stage): `DATABASE_URL`, `MIGRATION_DATABASE_URL` (release step only), `SESSION_SECRET`,
 `FIELD_ENCRYPTION_KEY`, `FIELD_ENCRYPTION_OLD_KEYS`, `PASSWORD_PEPPER`, `EMAIL_API_KEY`, `STORAGE_ACCESS_KEY`,
-`STORAGE_SECRET_KEY`, `TURNSTILE_SECRET_KEY`, `CRON_SECRET`, `RATE_LIMIT_REDIS_URL`, `RATE_LIMIT_REDIS_TOKEN`. The list
+`STORAGE_SECRET_KEY`, `TURNSTILE_SECRET_KEY`, `CRON_SECRET`, `RATE_LIMIT_REDIS_URL`, `RATE_LIMIT_REDIS_TOKEN`,
+`GOOGLE_CLIENT_SECRET` (optional: Sign in with Google, docs/GOOGLE_SIGN_IN.md, with `GOOGLE_CLIENT_ID`). The list
 lives in `SECRET_ENV_NAMES` in `src/lib/env.schema.ts`, and a test makes every new variable choose a side.
 
 Stage-specific values to set:
