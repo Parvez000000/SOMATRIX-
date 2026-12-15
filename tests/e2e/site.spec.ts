@@ -35,6 +35,47 @@ test.describe("site header", () => {
     await page.waitForURL("**/login");
     await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
   });
+
+  // Tablet to wide desktop: every header item stays on one line and is
+  // vertically centred, whichever layout (menu button or full nav) shows.
+  for (const width of [768, 1024, 1180, 1280, 1440, 1920]) {
+    test(`keeps every header item on one line and centred at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("link", { name: /SOMATRIX/ })).toBeVisible();
+      const problems = await header.evaluate((el) => {
+        const row = el.firstElementChild as HTMLElement;
+        const rowBox = row.getBoundingClientRect();
+        const rowCentre = rowBox.top + rowBox.height / 2;
+        const out: string[] = [];
+        const items = row.querySelectorAll<HTMLElement>("a, button, [data-header-text]");
+        for (const item of items) {
+          const box = item.getBoundingClientRect();
+          if (box.width === 0 || box.height === 0) continue; // hidden at this width
+          // Each text run inside the item must sit on a single line.
+          const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (!n.textContent?.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+            if (lines.size > 1)
+              out.push(`"${n.textContent.trim()}" wraps onto ${lines.size} lines`);
+          }
+          const centre = box.top + box.height / 2;
+          if (Math.abs(centre - rowCentre) > 2) {
+            out.push(
+              `"${item.innerText.trim()}" is ${Math.round(centre - rowCentre)}px off centre`,
+            );
+          }
+        }
+        if (row.scrollWidth > row.clientWidth + 1) out.push("the header row overflows sideways");
+        return out;
+      });
+      expect(problems).toEqual([]);
+    });
+  }
 });
 
 test.describe("pin code check", () => {

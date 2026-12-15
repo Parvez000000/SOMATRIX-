@@ -7,7 +7,7 @@ export function Logo({ tagline = false }: { tagline?: boolean }) {
   return (
     <Link
       href="/"
-      className="group inline-flex min-h-11 items-center gap-2.5 rounded-sm text-ink no-underline"
+      className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-sm text-ink no-underline"
     >
       <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" className="size-9 shrink-0">
         <path
@@ -28,7 +28,9 @@ export function Logo({ tagline = false }: { tagline?: boolean }) {
         <span className="font-serif text-xl font-semibold tracking-[0.08em]">
           {publicEnv.NEXT_PUBLIC_SITE_NAME}
         </span>
-        {tagline ? <span className="mt-1 text-sm text-muted">Care That Comes to You.</span> : null}
+        {tagline ? (
+          <span className="mt-1 whitespace-nowrap text-sm text-muted">Care That Comes to You.</span>
+        ) : null}
       </span>
     </Link>
   );
