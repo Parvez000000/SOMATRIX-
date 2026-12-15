@@ -45,6 +45,8 @@ test("a new customer signs up with Google, then signs straight in next time", as
   await page.waitForURL("**/signup/google");
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByLabel("Your name")).toHaveValue("Asha Verma");
+  // Next.js can stream the <title> after the page content: wait for it before axe.
+  await expect(page).toHaveTitle(/Finish creating your account/);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);
 
