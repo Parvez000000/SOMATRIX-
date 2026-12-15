@@ -16,6 +16,13 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         You do not need an account to book a home visit. An account lets you see your requests in
         one place.
       </p>
+      <p className="mt-3 max-w-prose">
+        New here?{" "}
+        <Link className="font-semibold text-[#3E5849] underline" href="/signup">
+          Create a customer account
+        </Link>
+        .
+      </p>
       <Suspense fallback={<Loading />}>
         <LoginForm searchParams={searchParams} />
       </Suspense>
@@ -23,11 +30,6 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         <li>
           <Link className="text-[#3E5849] underline" href="/forgot-password">
             Forgot your password?
-          </Link>
-        </li>
-        <li>
-          <Link className="text-[#3E5849] underline" href="/signup">
-            Create a customer account
           </Link>
         </li>
       </ul>
