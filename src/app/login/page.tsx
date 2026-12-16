@@ -5,13 +5,14 @@ import { Suspense } from "react";
 import { loginAction } from "@/app/_actions/auth";
 import { GoogleSignInButton, GoogleSignInMessage } from "@/components/auth/GoogleSignIn";
 import { Field, Form, FormBotCheck, Hidden } from "@/components/forms/Form";
-import { Loading, PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { Loading } from "@/components/PageShell";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <PageShell title="Sign in">
+    <AuthShell title="Sign in">
       <p className="mt-4 max-w-prose">
         You do not need an account to book a home visit. An account lets you see your requests in
         one place.
@@ -33,7 +34,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </Link>
         </li>
       </ul>
-    </PageShell>
+    </AuthShell>
   );
 }
 

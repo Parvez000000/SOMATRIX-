@@ -4,14 +4,15 @@ import { Suspense } from "react";
 
 import { verifyEmailAction } from "@/app/_actions/auth";
 import { Form, Hidden } from "@/components/forms/Form";
-import { Loading, PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { Loading } from "@/components/PageShell";
 
 export const metadata: Metadata = { title: "Confirm your email", robots: { index: false } };
 
 /** Opening the link changes nothing (GET is safe); the button confirms. */
 export default function VerifyEmailPage({ searchParams }: PageProps<"/verify-email">) {
   return (
-    <PageShell title="Confirm your email">
+    <AuthShell title="Confirm your email">
       <Suspense fallback={<Loading />}>
         <VerifyForm searchParams={searchParams} />
       </Suspense>
@@ -21,7 +22,7 @@ export default function VerifyEmailPage({ searchParams }: PageProps<"/verify-ema
           Send a new link
         </Link>
       </p>
-    </PageShell>
+    </AuthShell>
   );
 }
 

@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 import { forgotPasswordAction } from "@/app/_actions/auth";
 import { Field, Form } from "@/components/forms/Form";
-import { PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 
 export const metadata: Metadata = { title: "Reset your password" };
 
 export default function ForgotPasswordPage() {
   return (
-    <PageShell title="Reset your password">
+    <AuthShell title="Reset your password">
       <p className="mt-4 max-w-prose">
         Enter the email address you use to sign in. We will send a link to choose a new password.
       </p>
@@ -30,6 +30,6 @@ export default function ForgotPasswordPage() {
           inputMode="email"
         />
       </Form>
-    </PageShell>
+    </AuthShell>
   );
 }

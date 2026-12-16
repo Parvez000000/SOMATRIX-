@@ -4,7 +4,8 @@ import { Suspense } from "react";
 
 import { completeGoogleSignupAction } from "@/app/_actions/auth";
 import { Checkbox, Field, Form } from "@/components/forms/Form";
-import { Loading, PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { Loading } from "@/components/PageShell";
 import { readSignupCookie } from "@/server/auth/googleCookies";
 import { io } from "next/cache";
 
@@ -15,11 +16,11 @@ export const metadata: Metadata = {
 
 export default function GoogleSignupPage() {
   return (
-    <PageShell title="Finish creating your account">
+    <AuthShell title="Finish creating your account">
       <Suspense fallback={<Loading />}>
         <GoogleSignup />
       </Suspense>
-    </PageShell>
+    </AuthShell>
   );
 }
 

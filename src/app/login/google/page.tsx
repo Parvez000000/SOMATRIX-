@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { GoogleFinish } from "@/components/auth/GoogleFinish";
-import { Loading, PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { Loading } from "@/components/PageShell";
 
 export const metadata: Metadata = {
   title: "Signing in with Google",
@@ -18,11 +19,11 @@ export const metadata: Metadata = {
  */
 export default function GoogleReturnPage({ searchParams }: PageProps<"/login/google">) {
   return (
-    <PageShell title="Signing in with Google">
+    <AuthShell title="Signing in with Google">
       <Suspense fallback={<Loading />}>
         <GoogleReturn searchParams={searchParams} />
       </Suspense>
-    </PageShell>
+    </AuthShell>
   );
 }
 

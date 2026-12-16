@@ -17,6 +17,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 13: Dependencies
 - [x] Part 14: Security audit
 - [x] Extra: Sign in with Google for customers (docs/AUTH.md, setup in docs/GOOGLE_SIGN_IN.md)
+- [x] Extra: Branded sign-in, sign-up and password pages (src/components/auth/AuthShell.tsx)
 
 ## Assumptions
 
