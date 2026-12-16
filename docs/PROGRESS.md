@@ -17,6 +17,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Part 13: Dependencies
 - [x] Part 14: Security audit
 - [x] Extra: Sign in with Google for customers (docs/AUTH.md, setup in docs/GOOGLE_SIGN_IN.md)
+- [x] Extra: staff area layout: grouped sidebar navigation (menu button on phones), admin overview page
 - [x] Extra: Branded sign-in, sign-up and password pages (src/components/auth/AuthShell.tsx)
 
 ## Assumptions
@@ -297,6 +298,12 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Part 14: `npm run check:logs` scans the e2e run's server log lines for personal or secret data; CI runs it after
   the e2e tests. The pre-commit secret scan runs secretlint with the Node binary directly (Windows fix).
 - Part 14: the e2e API walk now tries every wrong role, not only the first.
+
+- Staff area layout (2026-12-16): every /ops and /admin page uses `StaffFrame`, with the grouped navigation in
+  `src/components/staff/staffNav.ts` (sidebar from 1024 px, a Menu button below). The list only decides which links
+  show; each page still checks the role on the server. /admin is now an overview with counts only (no names or
+  contact details, so not audit-logged), from `src/server/repositories/overview.ts`. Note: `.prettierignore` lists
+  `coverage`, which also skips `src/app/admin/coverage/`; format it with `--ignore-path /dev/null`.
 
 ## TODOs
 

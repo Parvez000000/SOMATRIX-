@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Loading, PageShell } from "@/components/PageShell";
-import { ROLE_LABELS, SignedInBar } from "@/components/SignedInBar";
+import { Loading } from "@/components/PageShell";
+import { StaffFrame } from "@/components/staff/StaffFrame";
 import { AvailabilityEditor } from "@/components/staff/AvailabilityEditor";
 import { requireRoleOr404 } from "@/server/auth/session";
 import { NotFoundError } from "@/server/errors";
@@ -32,19 +32,16 @@ async function Availability({
     throw err;
   }
   return (
-    <>
-      <SignedInBar name={session.name} roleLabel={ROLE_LABELS[session.role]} />
-      <PageShell title={`${availability.displayName}: availability`}>
-        <p className="mt-2">
-          <Link className="text-[#3E5849] underline" href="/ops/practitioners">
-            All practitioners
-          </Link>
-        </p>
-        <p className="mt-4 max-w-prose">
-          Changes are recorded with your name. Agree any change with the practitioner first.
-        </p>
-        <AvailabilityEditor availability={availability} />
-      </PageShell>
-    </>
+    <StaffFrame session={session} title={`${availability.displayName}: availability`}>
+      <p className="mt-2">
+        <Link className="text-[#3E5849] underline" href="/ops/practitioners">
+          All practitioners
+        </Link>
+      </p>
+      <p className="mt-4 max-w-prose">
+        Changes are recorded with your name. Agree any change with the practitioner first.
+      </p>
+      <AvailabilityEditor availability={availability} />
+    </StaffFrame>
   );
 }
