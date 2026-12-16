@@ -5,7 +5,8 @@ import { Suspense } from "react";
 
 import { acceptInvitationAction } from "@/app/_actions/auth";
 import { Field, Form, Hidden } from "@/components/forms/Form";
-import { Loading, PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { Loading } from "@/components/PageShell";
 import { previewInvitation } from "@/server/repositories/staff";
 
 export const metadata: Metadata = { title: "Accept your invitation", robots: { index: false } };
@@ -18,11 +19,11 @@ const ROLE_LABEL = {
 
 export default function InvitePage({ searchParams }: PageProps<"/invite">) {
   return (
-    <PageShell title="Accept your invitation">
+    <AuthShell title="Accept your invitation">
       <Suspense fallback={<Loading />}>
         <Accept searchParams={searchParams} />
       </Suspense>
-    </PageShell>
+    </AuthShell>
   );
 }
 

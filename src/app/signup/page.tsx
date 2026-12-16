@@ -4,13 +4,13 @@ import Link from "next/link";
 import { signupAction } from "@/app/_actions/auth";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignIn";
 import { Checkbox, Field, Form, FormBotCheck } from "@/components/forms/Form";
-import { PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 
 export const metadata: Metadata = { title: "Create a customer account" };
 
 export default function SignupPage() {
   return (
-    <PageShell title="Create a customer account">
+    <AuthShell title="Create a customer account">
       <p className="mt-4 max-w-prose">
         An account is optional. You can book a home visit without one. With an account you can see
         your requests in one place.
@@ -72,6 +72,6 @@ export default function SignupPage() {
           Sign in
         </Link>
       </p>
-    </PageShell>
+    </AuthShell>
   );
 }

@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 import { resendVerificationAction } from "@/app/_actions/auth";
 import { Field, Form } from "@/components/forms/Form";
-import { PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 
 export const metadata: Metadata = { title: "Send a new confirmation link" };
 
 export default function ResendVerificationPage() {
   return (
-    <PageShell title="Send a new confirmation link">
+    <AuthShell title="Send a new confirmation link">
       <Form
         action={resendVerificationAction}
         submitLabel="Send link"
@@ -27,6 +27,6 @@ export default function ResendVerificationPage() {
           inputMode="email"
         />
       </Form>
-    </PageShell>
+    </AuthShell>
   );
 }

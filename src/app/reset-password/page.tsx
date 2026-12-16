@@ -4,17 +4,18 @@ import { Suspense } from "react";
 
 import { resetPasswordAction } from "@/app/_actions/auth";
 import { Field, Form, Hidden } from "@/components/forms/Form";
-import { Loading, PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { Loading } from "@/components/PageShell";
 
 export const metadata: Metadata = { title: "Choose a new password", robots: { index: false } };
 
 export default function ResetPasswordPage({ searchParams }: PageProps<"/reset-password">) {
   return (
-    <PageShell title="Choose a new password">
+    <AuthShell title="Choose a new password">
       <Suspense fallback={<Loading />}>
         <ResetForm searchParams={searchParams} />
       </Suspense>
-    </PageShell>
+    </AuthShell>
   );
 }
 

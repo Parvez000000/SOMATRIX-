@@ -4,7 +4,8 @@ import { Suspense } from "react";
 
 import { logoutAction, mfaChallengeAction } from "@/app/_actions/auth";
 import { Field, Form } from "@/components/forms/Form";
-import { Loading, PageShell } from "@/components/PageShell";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { Loading } from "@/components/PageShell";
 import { homePathFor } from "@/server/auth/gate";
 import { getSession } from "@/server/auth/session";
 
@@ -12,11 +13,11 @@ export const metadata: Metadata = { title: "Two-step verification", robots: { in
 
 export default function MfaChallengePage() {
   return (
-    <PageShell title="Two-step verification">
+    <AuthShell title="Two-step verification">
       <Suspense fallback={<Loading />}>
         <Challenge />
       </Suspense>
-    </PageShell>
+    </AuthShell>
   );
 }
 
