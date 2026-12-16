@@ -75,7 +75,7 @@ export const NOTE_MAX = 500;
 /** Shown when the retention job or a deletion request has removed the details (Part 9). */
 const DETAILS_REMOVED = "These details were removed under the data retention or deletion rules.";
 
-const OPEN_STATUSES: readonly BookingStatus[] = [
+export const OPEN_STATUSES: readonly BookingStatus[] = [
   "REQUEST_RECEIVED",
   "AWAITING_CUSTOMER_CALL",
   "AVAILABILITY_CHECKED",

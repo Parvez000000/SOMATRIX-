@@ -42,12 +42,15 @@ export interface StaffTaskDTO {
   createdAt: Date;
 }
 
+/** The task types shown on the Issues page (customer change requests have their own inbox). */
+export const ISSUE_TASK_TYPES = ["PRACTITIONER_ISSUE", "SERVICE_NOT_OFFERED", "OTHER"] as const;
+
 /** REPRESENTATIVE or ADMIN. Open tasks, oldest first. */
 export async function listOpenStaffTasks(actor: Actor): Promise<StaffTaskDTO[]> {
   requireRole(actor, OPERATIONS_ROLES);
   authorize(actor, "staffTask.manage", SYSTEM);
   const rows = await db.staffTask.findMany({
-    where: { status: "OPEN", type: { in: ["PRACTITIONER_ISSUE", "SERVICE_NOT_OFFERED", "OTHER"] } },
+    where: { status: "OPEN", type: { in: [...ISSUE_TASK_TYPES] } },
     orderBy: { createdAt: "asc" },
     take: 200,
     include: { booking: { select: { referenceCode: true } } },
