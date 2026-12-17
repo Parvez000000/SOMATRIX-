@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { createContext, type ReactNode, useActionState, useContext, useId } from "react";
 
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { type FormState, IDLE } from "@/server/auth/formState";
 
 import { BotCheck } from "./BotCheck";
@@ -89,6 +90,9 @@ export function FormView({
   );
 }
 
+const FIELD_INPUT_CLASS =
+  "min-h-11 rounded-lg border border-[#76806F] bg-[#FFFDF9] px-3 py-2 text-[#2E3732] focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-[#3E5849]";
+
 export function Field({
   name,
   label,
@@ -115,6 +119,7 @@ export function Field({
   const echoed = type === "password" ? undefined : state.values?.[name];
   const helperId = helper ? `${id}-help` : undefined;
   const errorId = errors?.length ? `${id}-error` : undefined;
+  const describedBy = [helperId, errorId].filter(Boolean).join(" ") || undefined;
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="font-semibold">
@@ -126,18 +131,30 @@ export function Field({
           {helper}
         </p>
       ) : null}
-      <input
-        id={id}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        defaultValue={echoed ?? defaultValue}
-        required={required}
-        aria-invalid={errors?.length ? true : undefined}
-        aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
-        className="min-h-11 rounded-lg border border-[#76806F] bg-[#FFFDF9] px-3 py-2 text-[#2E3732] focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-[#3E5849]"
-      />
+      {type === "password" ? (
+        <PasswordInput
+          id={id}
+          name={name}
+          autoComplete={autoComplete}
+          required={required}
+          aria-invalid={errors?.length ? true : undefined}
+          aria-describedby={describedBy}
+          className={FIELD_INPUT_CLASS}
+        />
+      ) : (
+        <input
+          id={id}
+          name={name}
+          type={type}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          defaultValue={echoed ?? defaultValue}
+          required={required}
+          aria-invalid={errors?.length ? true : undefined}
+          aria-describedby={describedBy}
+          className={FIELD_INPUT_CLASS}
+        />
+      )}
       {errors?.length ? (
         <p id={errorId} className="text-[#9B2C2C]">
           <strong>Error: </strong>

@@ -84,6 +84,13 @@
 }
 
 @layer base {
+  /* Our own Show / Hide button replaces Edge's built-in password eye, so a
+     password box never shows two toggles (src/components/ui/PasswordInput). */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   html {
     background: var(--color-cream);
     color: var(--color-ink);
