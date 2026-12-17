@@ -233,12 +233,39 @@ test.describe("signed-in customer", () => {
     const reference = await sendRequest(page, info, uniqueMobile());
     await page.getByRole("link", { name: "Go to your account" }).click();
     await expect(page.locator("main:visible").getByText(reference).first()).toBeVisible();
+    // The account pages carry the site's branding: logo header, account
+    // links (current page marked), a help note with 112, and the footer.
+    await expect(page.getByRole("banner").getByRole("link", { name: /SOMATRIX/ })).toBeVisible();
+    const accountNav = page.getByRole("navigation", { name: "Your account" });
+    await expect(accountNav.getByRole("link", { name: "Your visit requests" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    const help = page.getByRole("complementary", { name: "Help with your account" });
+    await expect(help.getByRole("link", { name: "112" })).toHaveAttribute("href", "tel:112");
+    await expect(page.getByRole("contentinfo")).toBeVisible();
+    await expectAccessible(page);
     await shot(page, info, "account-list-375px");
     await page.getByRole("link", { name: new RegExp(`See progress.*${reference}`) }).click();
     await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
     await expect(page.locator("main:visible")).not.toContainText("E2E Test Apartments");
     await expectAccessible(page);
     await shot(page, info, "account-request-375px");
+
+    // The account links lead to the privacy and security pages in the same frame.
+    await accountNav.getByRole("link", { name: "Sign-in and security" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Sign-in and security" }),
+    ).toBeVisible();
+    await expect(accountNav.getByRole("link", { name: "Sign-in and security" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await accountNav.getByRole("link", { name: "Privacy and your data" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Your privacy and your data" }),
+    ).toBeVisible();
+    await expectAccessible(page);
   });
 });
 
