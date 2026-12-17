@@ -19,6 +19,7 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Extra: Sign in with Google for customers (docs/AUTH.md, setup in docs/GOOGLE_SIGN_IN.md)
 - [x] Extra: staff area layout: grouped sidebar navigation (menu button on phones), admin overview page
 - [x] Extra: Branded sign-in, sign-up and password pages (src/components/auth/AuthShell.tsx)
+- [x] Extra: Show / Hide button on every password box (src/components/ui/PasswordInput.tsx)
 
 ## Assumptions
 
@@ -304,6 +305,15 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   show; each page still checks the role on the server. /admin is now an overview with counts only (no names or
   contact details, so not audit-logged), from `src/server/repositories/overview.ts`. Note: `.prettierignore` lists
   `coverage`, which also skips `src/app/admin/coverage/`; format it with `--ignore-path /dev/null`.
+
+- Password Show / Hide (2026-12-17): every password goes through `Field` in `src/components/forms/Form.tsx`, which now
+  renders `PasswordInput` for `type="password"` (sign in, sign up, reset, staff invitation, change password,
+  disconnect Google). The button is an eye icon only (open eye while hidden, crossed-out eye while shown, at
+  Gursimar's request); its screen-reader text (not aria-label, which would make it a second "Password" label) and tooltip change between "Show password" and "Hide password" (no aria-pressed, as the name already says the state) and a polite live
+  message follows each tap. It hides again when the form is submitted. Spell check, autocorrect and
+  auto-capitalisation are off on password boxes, so a shown password is never sent to a spelling service.
+  Edge's own reveal eye is hidden in globals.css so only one toggle shows. Admins never type other people's
+  passwords: staff set their own on /invite.
 
 ## TODOs
 

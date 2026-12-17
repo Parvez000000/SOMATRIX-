@@ -60,6 +60,18 @@ const PATHS = {
   arrowRight: <path d="M5 12h14m-5-5 5 5-5 5" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="2.75" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M9.9 5.75A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.6 7.1C3.9 8.8 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.6-1.25" />
+      <path d="M10 10.1a2.75 2.75 0 0 0 3.9 3.9M4 4l16 16" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;
