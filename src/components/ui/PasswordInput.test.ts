@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { PasswordInput, passwordToggleAnnouncement } from "./PasswordInput";
+import { PasswordInput, passwordToggleAnnouncement, passwordToggleLabel } from "./PasswordInput";
 
 function render(props: Record<string, unknown> = {}) {
   return renderToStaticMarkup(
@@ -46,11 +46,15 @@ describe("PasswordInput", () => {
     const html = render();
     expect(html).toMatch(/<button[^>]*type="button"/);
     expect(html).toMatch(/<button[^>]*aria-controls="pw"/);
-    expect(html).toMatch(/Show<span class="sr-only"> password<\/span>/);
+    // Icon only: no visible words, the name comes from aria-label.
+    expect(html).toMatch(/<button[^>]*aria-label="Show password"/);
+    expect(html).not.toMatch(/>\s*(Show|Hide)\s*</);
     expect(html).not.toContain("Your password is");
   });
 
-  it("announces each state in plain words, and nothing before the first tap", () => {
+  it("names the button and announces each state in plain words", () => {
+    expect(passwordToggleLabel(false)).toBe("Show password");
+    expect(passwordToggleLabel(true)).toBe("Hide password");
     expect(passwordToggleAnnouncement(null)).toBe("");
     expect(passwordToggleAnnouncement(true)).toBe("Your password is shown.");
     expect(passwordToggleAnnouncement(false)).toBe("Your password is hidden.");

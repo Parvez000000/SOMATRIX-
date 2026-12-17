@@ -4,9 +4,10 @@
  * A password box with a Show / Hide button, used for every password on the
  * site (sign in, sign up, reset, invitation, change password).
  *
- * - Hidden by default. The button shows the word "Show" or "Hide" beside an
- *   eye icon, and its full name ("Show password" / "Hide password") is read
- *   out by screen readers, with a short polite announcement after each tap.
+ * - Hidden by default. The button is an eye icon only: an open eye while
+ *   the password is hidden, a crossed-out eye while it is shown. Its name
+ *   ("Show password" / "Hide password") is read out by screen readers and
+ *   shown as a tooltip, with a short polite announcement after each tap.
  * - The password is hidden again as soon as its form is submitted, so it is
  *   never left on screen (or in a browser's saved form state) as plain text.
  * - The input keeps its name, id and autocomplete value, so password
@@ -18,6 +19,11 @@ import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 
 import { cx } from "./cx";
 import { Icon } from "./Icon";
+
+/** The button's accessible name (and tooltip) for the current state. */
+export function passwordToggleLabel(visible: boolean): string {
+  return visible ? "Hide password" : "Show password";
+}
 
 /** What screen readers hear after a tap (nothing before the first tap). */
 export function passwordToggleAnnouncement(visible: boolean | null): string {
@@ -67,19 +73,17 @@ export function PasswordInput({ id, className, ...rest }: PasswordInputProps) {
         autoCapitalize="none"
         autoCorrect="off"
         data-password-visible={visible ? "true" : "false"}
-        className={cx("w-full pr-28", className)}
+        className={cx("w-full pr-14", className)}
       />
       <button
         type="button"
         onClick={toggle}
         aria-controls={id}
-        className="absolute top-1/2 right-1 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center gap-1.5 rounded-md px-2.5 font-semibold text-[#3E5849] hover:bg-[#E3EBE1] focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-[#3E5849]"
+        aria-label={passwordToggleLabel(visible)}
+        title={passwordToggleLabel(visible)}
+        className="absolute top-1/2 right-1 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-[#3E5849] hover:bg-[#E3EBE1] focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-[#3E5849]"
       >
-        <Icon name={visible ? "eyeOff" : "eye"} className="size-5 shrink-0" />
-        <span>
-          {visible ? "Hide" : "Show"}
-          <span className="sr-only"> password</span>
-        </span>
+        <Icon name={visible ? "eyeOff" : "eye"} className="size-6 shrink-0" />
       </button>
       <span className="sr-only" aria-live="polite">
         {passwordToggleAnnouncement(announced)}

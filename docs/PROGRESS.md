@@ -308,8 +308,8 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 
 - Password Show / Hide (2026-12-17): every password goes through `Field` in `src/components/forms/Form.tsx`, which now
   renders `PasswordInput` for `type="password"` (sign in, sign up, reset, staff invitation, change password,
-  disconnect Google). The button shows the word Show / Hide beside an eye icon; its name changes between
-  "Show password" and "Hide password" (no aria-pressed, as the name already says the state) and a polite live
+  disconnect Google). The button is an eye icon only (open eye while hidden, crossed-out eye while shown, at
+  Gursimar's request); its aria-label and tooltip change between "Show password" and "Hide password" (no aria-pressed, as the name already says the state) and a polite live
   message follows each tap. It hides again when the form is submitted. Spell check, autocorrect and
   auto-capitalisation are off on password boxes, so a shown password is never sent to a spelling service.
   Edge's own reveal eye is hidden in globals.css so only one toggle shows. Admins never type other people's
