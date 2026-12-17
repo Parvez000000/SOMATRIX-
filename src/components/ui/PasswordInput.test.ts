@@ -46,8 +46,10 @@ describe("PasswordInput", () => {
     const html = render();
     expect(html).toMatch(/<button[^>]*type="button"/);
     expect(html).toMatch(/<button[^>]*aria-controls="pw"/);
-    // Icon only: no visible words, the name comes from aria-label.
-    expect(html).toMatch(/<button[^>]*aria-label="Show password"/);
+    // Icon only: the name is screen-reader text, not aria-label, so the
+    // button is never matched as a second label of the password box.
+    expect(html).toContain('<span class="sr-only">Show password</span>');
+    expect(html).not.toMatch(/<button[^>]*aria-label/);
     expect(html).not.toMatch(/>\s*(Show|Hide)\s*</);
     expect(html).not.toContain("Your password is");
   });

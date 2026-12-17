@@ -6,7 +6,7 @@
  *
  * - Hidden by default. The button is an eye icon only: an open eye while
  *   the password is hidden, a crossed-out eye while it is shown. Its name
- *   ("Show password" / "Hide password") is read out by screen readers and
+ *   ("Show password" / "Hide password") is screen-reader text and
  *   shown as a tooltip, with a short polite announcement after each tap.
  * - The password is hidden again as soon as its form is submitted, so it is
  *   never left on screen (or in a browser's saved form state) as plain text.
@@ -79,11 +79,13 @@ export function PasswordInput({ id, className, ...rest }: PasswordInputProps) {
         type="button"
         onClick={toggle}
         aria-controls={id}
-        aria-label={passwordToggleLabel(visible)}
         title={passwordToggleLabel(visible)}
         className="absolute top-1/2 right-1 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-[#3E5849] hover:bg-[#E3EBE1] focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-[#3E5849]"
       >
         <Icon name={visible ? "eyeOff" : "eye"} className="size-6 shrink-0" />
+        {/* Screen-reader text rather than aria-label, so the button never
+            counts as a second "Password" label for the box it controls. */}
+        <span className="sr-only">{passwordToggleLabel(visible)}</span>
       </button>
       <span className="sr-only" aria-live="polite">
         {passwordToggleAnnouncement(announced)}
