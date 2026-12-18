@@ -16,6 +16,7 @@ const publicSchema = z.object({
   NEXT_PUBLIC_SUPPORT_PHONE: z.string().min(1).optional(),
   NEXT_PUBLIC_SUPPORT_EMAIL: z.string().min(1).optional(),
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().min(1).optional(),
 });
 
 export type PublicEnv = z.output<typeof publicSchema>;
@@ -28,5 +29,6 @@ export const publicEnv: PublicEnv = Object.freeze(
     NEXT_PUBLIC_SUPPORT_PHONE: blankToUndefined(process.env.NEXT_PUBLIC_SUPPORT_PHONE),
     NEXT_PUBLIC_SUPPORT_EMAIL: blankToUndefined(process.env.NEXT_PUBLIC_SUPPORT_EMAIL),
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: blankToUndefined(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY),
+    NEXT_PUBLIC_WHATSAPP_NUMBER: blankToUndefined(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER),
   }),
 );

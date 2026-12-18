@@ -55,14 +55,14 @@ The code stores and shows these rules; the founders must decide them and write t
 
 ## 4. Content and real data
 
-| Done | Item                                                                                                                                                                                                         | Owner                     |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| [ ]  | Import the real pin code list (Admin, Coverage, CSV import with preview). Only pin codes you can actually serve.                                                                                             | Ops lead                  |
-| [ ]  | Clinical review of the urgent-wording keyword list (`urgentKeywords` setting) and the "when to call 112" text on the home page, the request form and the confirmation.                                       | Clinical                  |
-| [ ]  | Replace every placeholder in `docs/PLACEHOLDERS.md` with real text (service descriptions, preparation advice, founders' note, policies).                                                                     | Founders, Clinical, Legal |
-| [ ]  | Real photographs for every photo slot, each with written consent from everyone shown (no stock or AI faces).                                                                                                 | Founders                  |
-| [ ]  | Real support phone and email (`NEXT_PUBLIC_SUPPORT_PHONE`, `NEXT_PUBLIC_SUPPORT_EMAIL`) and a real security contact in `public/.well-known/security.txt`.                                                    | Founders, Tech            |
-| [ ]  | Run `npm run check:launch-content -- --report` with production settings (`APP_ENV=production`, `ALLOW_PLACEHOLDER_CONTENT=false`) and fix everything it lists; the production build fails until it is empty. | Tech                      |
+| Done | Item                                                                                                                                                                                                                                     | Owner                     |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| [ ]  | Import the real pin code list (Admin, Coverage, CSV import with preview). Only pin codes you can actually serve.                                                                                                                         | Ops lead                  |
+| [ ]  | Clinical review of the urgent-wording keyword list (`urgentKeywords` setting) and the "when to call 112" text on the home page, the request form and the confirmation.                                                                   | Clinical                  |
+| [ ]  | Replace every placeholder in `docs/PLACEHOLDERS.md` with real text (service descriptions, preparation advice, founders' note, policies).                                                                                                 | Founders, Clinical, Legal |
+| [ ]  | Real photographs for every photo slot, each with written consent from everyone shown (no stock or AI faces).                                                                                                                             | Founders                  |
+| [ ]  | Real support phone and email (`NEXT_PUBLIC_SUPPORT_PHONE`, `NEXT_PUBLIC_SUPPORT_EMAIL`), the WhatsApp number (`NEXT_PUBLIC_WHATSAPP_NUMBER`, given as +91 92896 14869) and a real security contact in `public/.well-known/security.txt`. | Founders, Tech            |
+| [ ]  | Run `npm run check:launch-content -- --report` with production settings (`APP_ENV=production`, `ALLOW_PLACEHOLDER_CONTENT=false`) and fix everything it lists; the production build fails until it is empty.                             | Tech                      |
 
 ## 5. Accounts, keys and hosting
 

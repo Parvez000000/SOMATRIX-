@@ -44,7 +44,12 @@ AI-generated people.
 
 ## Configuration values to be provided
 
-| Variable                    | What is needed                      | Status             |
-| --------------------------- | ----------------------------------- | ------------------ |
-| `NEXT_PUBLIC_SUPPORT_PHONE` | Real SOMATRIX support phone number  | NEEDS CONFIRMATION |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` | Real SOMATRIX support email address | NEEDS CONFIRMATION |
+| Variable                      | What is needed                                                                                                                                                    | Status             |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `NEXT_PUBLIC_SUPPORT_PHONE`   | Real SOMATRIX support phone number                                                                                                                                | NEEDS CONFIRMATION |
+| `NEXT_PUBLIC_SUPPORT_EMAIL`   | Real SOMATRIX support email address                                                                                                                               | NEEDS CONFIRMATION |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | SOMATRIX WhatsApp Business number (the WhatsApp button is hidden until set). Founders gave +91 92896 14869 on 2026-12-18; set it in each deployment's environment | Confirmed          |
+
+The WhatsApp button's pre-filled message is set in `src/lib/whatsapp.ts`
+(`WHATSAPP_GREETING`): "Hello SOMATRIX, I have a question about a home visit."
+NEEDS CONFIRMATION by the founders.
