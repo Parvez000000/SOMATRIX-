@@ -10,6 +10,8 @@
  */
 import { z } from "zod";
 
+import { indianMobile } from "./validation/common";
+
 const APP_ENVS = ["development", "staging", "production"] as const;
 const MIN_SECRET_BYTES = 32;
 const ENCRYPTION_KEY_BYTES = 32;
@@ -242,6 +244,16 @@ const alwaysRequired = z.object({
     }),
   NEXT_PUBLIC_SITE_NAME: z.string().min(1).default("SOMATRIX"),
   /**
+   * The SOMATRIX WhatsApp number for the floating "Any queries? WhatsApp us!"
+   * button. Optional in every APP_ENV: without it the button is hidden.
+   */
+  NEXT_PUBLIC_WHATSAPP_NUMBER: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || indianMobile.safeParse(v).success, {
+      error: "NEXT_PUBLIC_WHATSAPP_NUMBER must be a 10-digit Indian mobile number (optional +91)",
+    }),
+  /**
    * Sign in with Google for customers (docs/AUTH.md). Optional in every
    * APP_ENV: set both or neither. Without them the Google button is hidden.
    */
@@ -340,6 +352,7 @@ export const NON_SECRET_ENV_NAMES = Object.freeze([
   "CORS_ALLOWED_ORIGINS",
   "TURNSTILE_VERIFY_URL",
   "NEXT_PUBLIC_SITE_NAME",
+  "NEXT_PUBLIC_WHATSAPP_NUMBER",
   "GOOGLE_CLIENT_ID",
   "GOOGLE_OAUTH_TEST_URL",
   "EMAIL_FROM",

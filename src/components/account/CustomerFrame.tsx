@@ -7,6 +7,7 @@ import { LogoMark } from "@/components/ui/Logo";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { StickyMobileBar } from "@/components/ui/StickyMobileBar";
+import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 
 import { AccountNav } from "./AccountNav";
 
@@ -97,6 +98,7 @@ export function CustomerFrame({
       </main>
       <SiteFooter />
       <StickyMobileBar />
+      <WhatsAppButton />
     </>
   );
 }

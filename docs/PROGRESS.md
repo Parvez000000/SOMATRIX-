@@ -361,3 +361,6 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   then production builds fail by design.
 - Re-encryption job for rows on a retired FIELD_ENCRYPTION_KEY (still open from Part 2; key rotation step 5).
 - Server-side source maps (.next/server/*.map) are still built for stack traces; they are never served.
+- WhatsApp button (2026-12-18): floating "Any queries? WhatsApp us!" link on public and customer account pages,
+  shown only when `NEXT_PUBLIC_WHATSAPP_NUMBER` is set. Founders: confirm the pre-filled greeting in
+  `src/lib/whatsapp.ts` (NEEDS CONFIRMATION) and set the number in each deployment's environment.

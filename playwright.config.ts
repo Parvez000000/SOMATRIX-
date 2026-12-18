@@ -92,6 +92,8 @@ export default defineConfig({
         GOOGLE_CLIENT_ID,
         GOOGLE_CLIENT_SECRET: process.env.E2E_GOOGLE_SECRET,
         GOOGLE_OAUTH_TEST_URL: "http://127.0.0.1:3102",
+        // The floating WhatsApp button (tests/e2e/whatsappButton.spec.ts).
+        NEXT_PUBLIC_WHATSAPP_NUMBER: "+91 92896 14869",
       },
     },
   ],
