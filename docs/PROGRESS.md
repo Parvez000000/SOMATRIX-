@@ -360,7 +360,11 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - Founders: replace the security.txt contact and every item `npm run check:launch-content -- --report` lists; until
   then production builds fail by design.
 - Re-encryption job for rows on a retired FIELD_ENCRYPTION_KEY (still open from Part 2; key rotation step 5).
-- Server-side source maps (.next/server/*.map) are still built for stack traces; they are never served.
+- Server-side source maps (.next/server/\*.map) are still built for stack traces; they are never served.
 - WhatsApp button (2026-12-18): floating "Any queries? WhatsApp us!" link on public and customer account pages,
   shown only when `NEXT_PUBLIC_WHATSAPP_NUMBER` is set. Founders: confirm the pre-filled greeting in
   `src/lib/whatsapp.ts` (NEEDS CONFIRMATION) and set the number in each deployment's environment.
+- Urgent box removed (2026-12-18): the founders asked to remove the "If this is urgent, call 112" box (example
+  symptoms) from `/book` and `/book/received`. The form still has the required "not an emergency service; call 112"
+  consent tick box, and the home page and footer keep their 112 notice. The request received page no longer
+  repeats it; this departs from the CLAUDE.md copy rule by the founders' choice.

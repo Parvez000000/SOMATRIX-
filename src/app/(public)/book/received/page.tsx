@@ -5,7 +5,6 @@ import { Suspense } from "react";
 
 import { Loading } from "@/components/PageShell";
 import { PageIntro } from "@/components/site/PageIntro";
-import { UrgentHelp } from "@/components/site/UrgentHelp";
 import { ButtonLink } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Section } from "@/components/ui/Section";
@@ -114,8 +113,6 @@ async function Received() {
           .
         </p>
       </section>
-
-      <UrgentHelp />
 
       <div className="flex flex-wrap gap-4">
         <ButtonLink href="/track">Track this request</ButtonLink>
