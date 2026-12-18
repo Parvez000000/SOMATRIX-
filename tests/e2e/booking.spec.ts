@@ -104,7 +104,6 @@ test.describe("request form", () => {
     const text = (await main.innerText()).replace(NOT_CONFIRMED, "");
     expect(text).not.toMatch(/\bconfirmed\b/i);
     expect(text).not.toMatch(/within \d+|call you (back )?(in|by|within)/i);
-    await expect(main.getByText("If this is urgent, call 112")).toBeVisible();
     await shot(page, info, "book-received-375px");
 
     // The grant cookie lets this browser see it on /track straight away.

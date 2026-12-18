@@ -36,7 +36,6 @@ import {
   NAME_MAX,
 } from "@/server/bookings/requestSchema";
 
-import { UrgentHelp } from "./UrgentHelp";
 
 export interface BookingFormProps {
   services: { id: string; name: string; description: string }[];
@@ -267,7 +266,6 @@ function StepNeed({ services, concerns, state }: StepProps) {
   const errId = err ? "book-need-error" : undefined;
   return (
     <>
-      <UrgentHelp />
       <fieldset id="book-need" tabIndex={-1} className="space-y-6">
         <legend className="text-xl font-bold">What would you like help with?</legend>
         <p className="max-w-prose text-muted">
