@@ -77,16 +77,6 @@ export default function HomePage() {
                 How a home visit works
               </ButtonLink>
             </div>
-            <p className="mt-8 flex max-w-[34rem] items-start gap-2.5 border-l-2 border-clay-600 pl-4 text-sm">
-              <span>
-                <strong>Not an emergency service.</strong> If you or someone with you needs urgent
-                help, call{" "}
-                <a href="tel:112" className="font-bold text-sage-700 underline">
-                  112
-                </a>{" "}
-                now.
-              </span>
-            </p>
           </div>
 
           <div
@@ -159,19 +149,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="rounded-lg border border-clay-600/30 bg-clay-100 p-6 sm:p-8">
-            <h3 className="flex items-center gap-2.5 text-2xl">
-              <Icon name="important" className="size-7 text-clay-700" />
-              Not an emergency service
-            </h3>
-            <p className="mt-2">
-              We arrange planned visits, and it takes time to call you and assign a practitioner. If
-              you need urgent help, call{" "}
-              <a href="tel:112" className="font-bold text-sage-700 underline">
-                112
-              </a>
-              .
-            </p>
-            <ul className="mt-6 space-y-4 border-t border-clay-600/25 pt-6">
+            <ul className="space-y-4">
               <li>
                 <strong>Not a promise of a result.</strong> A practitioner assesses your concern and
                 explains what they can do. No one can promise a cure.

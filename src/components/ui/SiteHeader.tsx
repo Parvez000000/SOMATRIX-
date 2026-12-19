@@ -15,11 +15,11 @@ import { MobileMenu, NavLink } from "./SiteNav";
 export function SiteHeader() {
   return (
     <header data-print-hide className="relative border-b border-line bg-cream">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 py-3 sm:px-8 xl:py-4">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-3 sm:px-8 xl:py-4">
         <Logo tagline />
         <div className="flex items-center gap-3">
           <nav aria-label="Main" className="hidden xl:block">
-            <ul className="flex items-center gap-1">
+            <ul className="flex items-center gap-0.5">
               {MAIN_NAV.map((item) => (
                 <li key={item.href}>
                   <NavLink href={item.href}>{item.label}</NavLink>

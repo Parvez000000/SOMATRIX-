@@ -100,7 +100,6 @@ async function sendGuestRequest(page: Page, mobile: string): Promise<string> {
   await page.getByLabel("Myself").check();
   await page.getByLabel("60 or above").check();
   await page.getByLabel(/may contact me by phone/).check();
-  await page.getByLabel(/not an emergency service/).check();
   await page.getByRole("button", { name: "Send request" }).click();
   await page.waitForURL("**/book/received");
   return (await page.locator("main:visible").getByTestId("reference").innerText()).trim();

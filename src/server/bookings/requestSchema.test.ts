@@ -27,7 +27,6 @@ function valid(overrides: Record<string, unknown> = {}) {
     bookingFor: "SELF",
     patientAgeBand: "AGE_18_59",
     contactConsent: true,
-    emergencyAcknowledged: true,
     ...overrides,
   };
 }
@@ -57,13 +56,14 @@ describe("booking request schema", () => {
     }
   });
 
-  it("requires both acknowledgements", () => {
+  it("requires permission to contact", () => {
     expect(errorsOf(schema.safeParse(valid({ contactConsent: false })))).toContain(
       "contactConsent",
     );
-    expect(errorsOf(schema.safeParse(valid({ emergencyAcknowledged: undefined })))).toContain(
-      "emergencyAcknowledged",
-    );
+  });
+
+  it("rejects the old emergency acknowledgement field", () => {
+    expect(schema.safeParse(valid({ emergencyAcknowledged: true })).success).toBe(false);
   });
 
   it("requires the guardian declaration for someone under 18", () => {
@@ -79,7 +79,6 @@ describe("booking request schema", () => {
       bookingFor: "SELF",
       patientAgeBand: "UNDER_18",
       contactConsent: true,
-      emergencyAcknowledged: true,
     };
     expect(errorsOf(step3Schema.safeParse(step3))).toEqual(["guardianDeclaration"]);
     expect(step3Schema.safeParse({ ...step3, guardianDeclaration: true }).success).toBe(true);

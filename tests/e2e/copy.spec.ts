@@ -51,10 +51,23 @@ test.describe("copy and anti-template rules", () => {
     expect(external).toEqual([]);
   });
 
-  test("the home page says it is not an emergency service and points to 112", async ({ page }) => {
+  // Founder decision (2026-12-19): no "not an emergency service" notices.
+  test("no page shows an emergency notice or a 112 link", async ({ page }) => {
+    for (const path of ALL_PUBLIC_PAGES) {
+      await page.goto(path);
+      await expect(page.locator("body")).not.toContainText(/emergency/i);
+      await expect(page.locator('a[href="tel:112"]')).toHaveCount(0);
+    }
     await page.goto("/");
-    await expect(page.getByText("Not an emergency service").first()).toBeVisible();
-    await expect(page.locator('a[href="tel:112"]').first()).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Care That Comes to You.");
   });
+});
+
+test("the header has a Home link", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/about");
+  const nav = page.getByRole("banner").getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+  await page.goto("/");
+  await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 });

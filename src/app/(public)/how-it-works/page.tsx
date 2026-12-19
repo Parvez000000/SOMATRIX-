@@ -5,7 +5,6 @@ import { ChargeRulesList } from "@/components/site/ChargeRules";
 import { BOOK_HREF, BOOK_LABEL } from "@/components/site/nav";
 import { PageIntro } from "@/components/site/PageIntro";
 import { ButtonLink } from "@/components/ui/Button";
-import { Notice } from "@/components/ui/Notice";
 import { PhotoSlot } from "@/components/ui/PhotoSlot";
 import { Section } from "@/components/ui/Section";
 import { type BookingStatusName, STATUS_LABELS, STATUS_PATH } from "@/lib/bookingStatus";
@@ -100,15 +99,6 @@ export default function HowItWorksPage() {
           </div>
           <aside aria-label="Before you start" className="space-y-6 lg:pt-14">
             <PhotoSlot name="how-it-works-call" tone="sky" />
-            <Notice tone="important" title="Not an emergency service">
-              <p>
-                For urgent help, call{" "}
-                <a href="tel:112" className="font-bold text-sage-700 underline">
-                  112
-                </a>
-                .
-              </p>
-            </Notice>
           </aside>
         </div>
       </Section>

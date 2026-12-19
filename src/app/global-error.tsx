@@ -10,11 +10,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
         <main id="main" className="mx-auto max-w-2xl px-6 py-20">
           <h1 className="font-serif text-4xl">Something went wrong on our side</h1>
           <p className="mt-4 text-lg">
-            Sorry, the site did not load. Please try again in a few minutes. For urgent help, call{" "}
-            <a href="tel:112" className="font-bold text-sage-700 underline">
-              112
-            </a>
-            .
+            Sorry, the site did not load. Please try again in a few minutes.
           </p>
           {error.digest ? (
             <p className="mt-6 text-sm text-muted">Reference: {error.digest}</p>

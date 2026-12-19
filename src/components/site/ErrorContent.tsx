@@ -31,13 +31,6 @@ export function ErrorContent({
         Sorry, this page did not load. Please try again. If it keeps happening, contact us and
         mention the reference below.
       </p>
-      <p>
-        For urgent help, call{" "}
-        <a href="tel:112" className="font-bold text-sage-700 underline">
-          112
-        </a>
-        .
-      </p>
     </ErrorView>
   );
 }

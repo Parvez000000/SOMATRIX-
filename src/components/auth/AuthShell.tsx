@@ -59,15 +59,6 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
             </Link>
           </p>
         </div>
-
-        <p className="mt-10 max-w-md text-sm text-muted lg:mt-auto lg:pt-12">
-          <strong>Not an emergency service.</strong> If you or someone with you needs urgent help,
-          call{" "}
-          <a href="tel:112" className="font-bold text-sage-700 underline">
-            112
-          </a>{" "}
-          now.
-        </p>
       </aside>
     </div>
   );

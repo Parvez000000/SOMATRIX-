@@ -146,7 +146,6 @@ describe.runIf(dbAvailable)("privacy features (Part 14 verification)", () => {
       [
         "CHARGE_RULES",
         "CONTACT",
-        "EMERGENCY_ACK",
         "GUARDIAN_DECLARATION",
         "PRACTITIONER_SHARE",
         "PRIVACY_NOTICE",

@@ -61,7 +61,6 @@ async function fillStep3(page: Page, mobile: string) {
   await page.getByLabel("60 or above").check();
   await page.getByLabel("Short description").fill("E2E secret knee note");
   await page.getByLabel(/may contact me by phone/).check();
-  await page.getByLabel(/not an emergency service/).check();
 }
 
 async function sendRequest(page: Page, info: TestInfo, mobile: string, screenshots = false) {
@@ -233,7 +232,7 @@ test.describe("signed-in customer", () => {
     await page.getByRole("link", { name: "Go to your account" }).click();
     await expect(page.locator("main:visible").getByText(reference).first()).toBeVisible();
     // The account pages carry the site's branding: logo header, account
-    // links (current page marked), a help note with 112, and the footer.
+    // links (current page marked), a help note, and the footer.
     await expect(page.getByRole("banner").getByRole("link", { name: /SOMATRIX/ })).toBeVisible();
     const accountNav = page.getByRole("navigation", { name: "Your account" });
     await expect(accountNav.getByRole("link", { name: "Your visit requests" })).toHaveAttribute(
@@ -241,7 +240,7 @@ test.describe("signed-in customer", () => {
       "page",
     );
     const help = page.getByRole("complementary", { name: "Help with your account" });
-    await expect(help.getByRole("link", { name: "112" })).toHaveAttribute("href", "tel:112");
+    await expect(help).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
     await expectAccessible(page);
     await shot(page, info, "account-list-375px");

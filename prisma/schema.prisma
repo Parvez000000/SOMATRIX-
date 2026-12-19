@@ -573,7 +573,8 @@ model Booking {
   /// Free text mentioned a service SOMATRIX does not offer.
   serviceNotOffered     Boolean       @default(false)
   contactConsentAt      DateTime
-  emergencyAckAt        DateTime
+  /// No longer collected (founders removed the notice, 2026-12-19); kept for older requests.
+  emergencyAckAt        DateTime?
   /// The cancellation and rescheduling charge rules were shown before submitting.
   chargeRulesAckAt      DateTime
   privacyNoticeVersion  String

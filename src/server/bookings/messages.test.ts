@@ -26,7 +26,7 @@ describe("message helper", () => {
   it.each(MESSAGE_TEMPLATES)("%s follows the copy rules", (template) => {
     const text = buildMessage(template, facts);
     expect(text).toContain("SOM-ABCDE-FGHJK");
-    expect(text).toContain("112");
+    expect(text).not.toMatch(/emergency|112/i);
     expect(text).not.toMatch(/cure|guarantee|prescri|diagnos/i);
     // No address field exists in MessageFacts, and no health text is used.
     expect(text).not.toMatch(/address|condition|pain/i);

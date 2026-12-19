@@ -368,3 +368,11 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
   symptoms) from `/book` and `/book/received`. The form still has the required "not an emergency service; call 112"
   consent tick box, and the home page and footer keep their 112 notice. The request received page no longer
   repeats it; this departs from the CLAUDE.md copy rule by the founders' choice.
+- Emergency notices removed (2026-12-19): the founders asked to remove every "not an emergency service" box and
+  paragraph. Removed from the home page (hero line and the limits box heading), footer, sign-in pages, customer
+  account help card, contact, how it works, FAQ, terms, both error pages, the copy-ready team messages and the
+  request form's required tick box. The form no longer records an EMERGENCY_ACK consent; `Booking.emergencyAckAt`
+  is now nullable (migration `20261219160000_emergency_ack_optional`) so older requests keep their value. Staff-only
+  hints stay (the ops "possible urgent" flag and the practitioner issue form note). This departs from the CLAUDE.md
+  copy rule by the founders' choice. The header now has a Home tab first; nav link padding was tightened so the
+  full nav still fits on one line from 1280 px.

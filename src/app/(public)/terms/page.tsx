@@ -22,9 +22,6 @@ export default function TermsPage() {
         visit is booked only when our team confirms it with you.
       </p>
 
-      <h2>Not an emergency service</h2>
-      <p>SOMATRIX does not handle emergencies. For urgent help, call 112.</p>
-
       <h2>What practitioners provide</h2>
       <p>
         Practitioners check whether a home visit is suitable and provide only services within their

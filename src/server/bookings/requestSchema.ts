@@ -81,9 +81,6 @@ const step3Shape = {
   existingCondition: optionalPlain(CONDITION_TEXT_MAX, { multiline: true }),
   accessibilityNeeds: optionalPlain(ACCESSIBILITY_TEXT_MAX, { multiline: true }),
   contactConsent: z.literal(true, { error: "Please agree so our team can contact you." }),
-  emergencyAcknowledged: z.literal(true, {
-    error: "Please confirm you understand SOMATRIX is not an emergency service.",
-  }),
   /** Optional. If left unticked, the representative asks on the call and records it. */
   practitionerShareConsent: z.boolean().default(false),
 };

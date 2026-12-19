@@ -54,7 +54,7 @@ describe.runIf(dbAvailable)("booking repository scoping", () => {
       expect(events.map((e) => e.type)).toEqual(["CREATED"]);
       const consents = await owner.consentRecord.findMany({ where: { bookingId: res.bookingId } });
       expect(consents.map((c) => c.type).sort()).toEqual(
-        ["CHARGE_RULES", "CONTACT", "EMERGENCY_ACK", "PRACTITIONER_SHARE", "PRIVACY_NOTICE"].sort(),
+        ["CHARGE_RULES", "CONTACT", "PRACTITIONER_SHARE", "PRIVACY_NOTICE"].sort(),
       );
     });
 
