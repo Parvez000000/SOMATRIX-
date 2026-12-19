@@ -113,7 +113,6 @@ async function sendHostileRequest(page: Page, mobile: string): Promise<string> {
   await page.getByLabel("Relevant existing condition or injury").fill(FORM.condition);
   await page.getByLabel("Accessibility needs").fill(FORM.accessibility);
   await page.getByLabel(/may contact me by phone/).check();
-  await page.getByLabel(/not an emergency service/).check();
   await page.getByLabel(/shared with the practitioner/).check();
   await page.getByRole("button", { name: "Send request" }).click();
   await expect(page.locator("main:visible")).toContainText(

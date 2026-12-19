@@ -234,7 +234,6 @@ export async function insertBookingRequest(
         possibleUrgent,
         serviceNotOffered,
         contactConsentAt: now,
-        emergencyAckAt: now,
         // The charge rules and the privacy notice link are shown on the form
         // right above the send button; sending records that they were shown.
         chargeRulesAckAt: now,
@@ -248,7 +247,6 @@ export async function insertBookingRequest(
     const consentTypes: [ConsentType, string][] = [
       ["CONTACT", PRIVACY_NOTICE_VERSION],
       ["PRIVACY_NOTICE", PRIVACY_NOTICE_VERSION],
-      ["EMERGENCY_ACK", PRIVACY_NOTICE_VERSION],
       ["CHARGE_RULES", CHARGE_RULES_VERSION],
     ];
     if (data.practitionerShareConsent)

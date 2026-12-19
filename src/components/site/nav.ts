@@ -2,6 +2,7 @@ import { publicEnv } from "@/lib/public-env";
 
 /** Main navigation, in reading order. */
 export const MAIN_NAV = [
+  { href: "/", label: "Home" },
   { href: "/services", label: "Services" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/faq", label: "Questions" },

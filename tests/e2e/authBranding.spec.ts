@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 
 // Sign-in, sign-up and password pages use the branded frame (AuthShell):
-// logo and tagline, what SOMATRIX does, the 112 note, and the form on a card.
+// logo and tagline, what SOMATRIX does, and the form on a card.
 for (const path of ["/login", "/signup", "/forgot-password"]) {
   test(`${path} shows SOMATRIX branding around the form`, async ({ page }) => {
     await page.goto(path);
@@ -12,7 +12,6 @@ for (const path of ["/login", "/signup", "/forgot-password"]) {
       "href",
       "/book",
     );
-    await expect(about.getByRole("link", { name: "112" })).toHaveAttribute("href", "tel:112");
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   });
 }

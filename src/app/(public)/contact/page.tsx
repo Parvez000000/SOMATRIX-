@@ -7,7 +7,6 @@ import { supportContact } from "@/components/site/nav";
 import { PageIntro } from "@/components/site/PageIntro";
 import { PrivacyRequestForm } from "@/components/site/PrivacyRequestForm";
 import { Icon } from "@/components/ui/Icon";
-import { Notice } from "@/components/ui/Notice";
 import { Section } from "@/components/ui/Section";
 
 import { guestDataRequestAction } from "./actions";
@@ -75,15 +74,6 @@ export default function ContactPage() {
                 . It asks for everything our team needs, so we can call you once and arrange it.
               </p>
             </div>
-            <Notice tone="important" title="Not an emergency service">
-              <p>
-                We cannot respond to emergencies. For urgent help, call{" "}
-                <a href="tel:112" className="font-bold text-sage-700 underline">
-                  112
-                </a>
-                .
-              </p>
-            </Notice>
           </div>
           <div className="rounded-lg border border-line bg-paper p-6 sm:p-8">
             <h2 className="text-2xl">Send us a message</h2>

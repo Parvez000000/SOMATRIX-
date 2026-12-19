@@ -102,15 +102,6 @@ export default function FaqPage() {
                     of treatment.
                   </p>
                 </FaqItem>
-                <FaqItem question="Is SOMATRIX for emergencies?">
-                  <p>
-                    No. We arrange planned home visits. For urgent help, call{" "}
-                    <a href="tel:112" className={link}>
-                      112
-                    </a>
-                    .
-                  </p>
-                </FaqItem>
               </div>
             </section>
 

@@ -25,7 +25,6 @@ describe("booking form mapping", () => {
     expect(step3).toMatchObject({
       bookingFor: "SELF",
       contactConsent: true,
-      emergencyAcknowledged: false,
       guardianDeclaration: false,
     });
     expect(step3).not.toHaveProperty("patientName");

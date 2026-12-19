@@ -19,7 +19,7 @@ export function NavLink({ href, children }: { href: string; children: ReactNode 
       href={href}
       aria-current={current ? "page" : undefined}
       className={cx(
-        "inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-3 font-semibold text-ink decoration-clay-600 decoration-2 underline-offset-8 hover:text-sage-700 hover:underline",
+        "inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-2 font-semibold text-ink decoration-clay-600 decoration-2 underline-offset-8 hover:text-sage-700 hover:underline",
         current && "underline",
       )}
     >

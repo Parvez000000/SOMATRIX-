@@ -74,7 +74,6 @@ async function cases(): Promise<Case[]> {
     bookingFor: "SELF",
     patientAgeBand: "AGE_18_59",
     contactConsent: true,
-    emergencyAcknowledged: true,
     concernText: "Knee pain",
   };
   const credential = {

@@ -110,7 +110,6 @@ test.describe("strict CSP in the browser", () => {
     await page.getByLabel("Myself").check();
     await page.getByLabel("60 or above").check();
     await page.getByLabel(/may contact me by phone/).check();
-    await page.getByLabel(/not an emergency service/).check();
     await page.getByRole("button", { name: "Send request" }).click();
     await page.waitForURL("**/book/received");
     await expect(page.locator("main:visible").getByTestId("reference")).toHaveText(

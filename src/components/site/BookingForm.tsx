@@ -36,7 +36,6 @@ import {
   NAME_MAX,
 } from "@/server/bookings/requestSchema";
 
-
 export interface BookingFormProps {
   services: { id: string; name: string; description: string }[];
   concerns: { id: string; label: string }[];
@@ -72,7 +71,6 @@ const FIELD_LABELS: Record<string, string> = {
   existingCondition: "Existing condition or injury",
   accessibilityNeeds: "Accessibility needs",
   contactConsent: "Permission to contact you",
-  emergencyAcknowledged: "Not an emergency service",
 };
 
 export function BookingForm(props: BookingFormProps) {
@@ -853,13 +851,6 @@ function StepAboutYou({ state, charges, signedIn }: StepProps) {
           defaultChecked={v.contactConsent === "on"}
           label="I agree that the SOMATRIX team may contact me by phone about this request."
           error={err.contactConsent}
-        />
-        <Checkbox
-          id="book-emergencyAcknowledged"
-          name="emergencyAcknowledged"
-          defaultChecked={v.emergencyAcknowledged === "on"}
-          label="I understand SOMATRIX is not an emergency service; for urgent help I will call 112."
-          error={err.emergencyAcknowledged}
         />
         <Checkbox
           id="book-practitionerShareConsent"

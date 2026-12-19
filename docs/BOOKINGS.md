@@ -17,7 +17,7 @@ limit (mobile hash) -> `insertBookingRequest` (repository), which in one transac
 4. sets the staff flags: possibleDuplicate, possibleUrgent (setting `urgentKeywords`), serviceNotOffered;
 5. encrypts address, landmark, access instructions, concern text, existing condition and accessibility needs;
 6. creates the booking as REQUEST_RECEIVED with a random reference, a CREATED BookingEvent and ConsentRecords
-   (CONTACT, PRIVACY_NOTICE, EMERGENCY_ACK, CHARGE_RULES, and when given PRACTITIONER_SHARE and
+   (CONTACT, PRIVACY_NOTICE, CHARGE_RULES, and when given PRACTITIONER_SHARE and
    GUARDIAN_DECLARATION) with the notice versions.
 
 Flags never reject a request.

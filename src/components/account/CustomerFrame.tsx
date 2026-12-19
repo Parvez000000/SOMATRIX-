@@ -86,13 +86,6 @@ export function CustomerFrame({
               </Link>
               .
             </p>
-            <p className="mt-5 border-t border-line pt-5 text-sm text-muted">
-              <strong>Not an emergency service.</strong> For urgent help, call{" "}
-              <a href="tel:112" className="font-bold text-sage-700 underline">
-                112
-              </a>
-              .
-            </p>
           </aside>
         </div>
       </main>

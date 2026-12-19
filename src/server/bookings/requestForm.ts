@@ -25,7 +25,6 @@ export const STEP3_FIELDS = [
   "existingCondition",
   "accessibilityNeeds",
   "contactConsent",
-  "emergencyAcknowledged",
   "practitionerShareConsent",
 ] as const;
 export const FORM_VALUE_FIELDS = [...STEP1_FIELDS, ...STEP2_FIELDS, ...STEP3_FIELDS] as const;
@@ -42,7 +41,6 @@ const CHECKBOXES = new Set<string>([
   "timeFlexible",
   "guardianDeclaration",
   "contactConsent",
-  "emergencyAcknowledged",
   "practitionerShareConsent",
 ]);
 

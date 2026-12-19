@@ -16,13 +16,6 @@ export function SiteFooter() {
             Home visits by verified therapy and rehabilitation professionals in Delhi and Delhi NCR,
             subject to pin code.
           </p>
-          <p className="mt-4 font-semibold">
-            Not an emergency service. For urgent help, call{" "}
-            <a href="tel:112" className="text-sage-700 underline">
-              112
-            </a>
-            .
-          </p>
         </div>
         <nav aria-label="Site">
           <h2 className="font-sans text-base font-bold">On this site</h2>

@@ -4,7 +4,7 @@
  *
  * Rules (CLAUDE.md): no health information and no full address in any
  * message; never call a request confirmed before it is; never promise an
- * outcome; SOMATRIX is not an emergency service (112). Pure, so the rules are
+ * outcome. Pure, so the rules are
  * unit tested (messages.test.ts) with every template.
  */
 import { TIME_SLOT_LABELS } from "@/lib/bookingStatus";
@@ -97,8 +97,6 @@ function contactLine(f: MessageFacts): string {
     : "If you have questions, reply to this message.";
 }
 
-const EMERGENCY = "SOMATRIX is not an emergency service. In an emergency, call 112.";
-
 function chargeRules(f: MessageFacts): string {
   return (
     `If you cancel once we have confirmed the visit, a charge of ${formatRupees(f.cancellationChargePaise)} applies. ` +
@@ -168,7 +166,7 @@ export function buildMessage(template: MessageTemplate, f: MessageFacts): string
       );
       break;
   }
-  lines.push(contactLine(f), EMERGENCY, "SOMATRIX");
+  lines.push(contactLine(f), "SOMATRIX");
   return lines.join("\n");
 }
 
