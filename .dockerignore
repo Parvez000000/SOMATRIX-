@@ -1,0 +1,18 @@
+# Keep secrets, history and local output out of the image (Dockerfile).
+.git
+.env*
+!.env.example
+node_modules
+.next
+src/generated
+coverage
+test-results
+playwright-report
+.dev-outbox
+.dev-storage
+uploads
+backups
+*.pem
+*.key
+*.dump
+*.bak

@@ -136,6 +136,9 @@ Two build tools have usage telemetry of their own. It never runs in the deployed
   and never decodes untrusted input. Checked after the override: `prisma validate`, `prisma generate` and
   `prisma migrate deploy` (the database tests) all work. Remove the override once Prisma ships a fixed `effect`;
   Dependabot will show it.
+- 2026-12-25: GHSA-f763-mv98-7rv9 (high) in `mysql2` up to 3.24.6, which the Prisma CLI installs for MySQL. SOMATRIX uses
+  PostgreSQL, so that code never runs here. `npm audit fix --force` would have installed Prisma 8, so `overrides` sets
+  `mysql2` to 3.26.1 (the version Prisma 8.0.1 uses) under `prisma` only. Remove it once Prisma 7 ships a fixed version.
 - The Node 26 minimum means everyone must use Node 26.15.0 or newer 26.x locally (npm refuses to install on older
   Node because of `engine-strict`).
 
