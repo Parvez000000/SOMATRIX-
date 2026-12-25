@@ -20,9 +20,12 @@ Tick a part when it is done (lint, typecheck and tests pass). See CLAUDE.md for 
 - [x] Extra: staff area layout: grouped sidebar navigation (menu button on phones), admin overview page
 - [x] Extra: Branded sign-in, sign-up and password pages (src/components/auth/AuthShell.tsx)
 - [x] Extra: Show / Hide button on every password box (src/components/ui/PasswordInput.tsx)
+- [x] Extra: Dockerfile and Koyeb staging guide (docs/KOYEB.md)
 
 ## Assumptions
 
+- Koyeb (2026-12-25): the guide covers staging only. Koyeb has no India region (NEEDS CONFIRMATION: founders and legal
+  review before real customer data). TODO: a scheduler for the two daily jobs.
 - Sign in with Google (approved by Gursimar 2026-12-13): customers only; staff stay on email, password and 2FA. A
   first Google sign-in links to an existing customer with the same email; if that account never confirmed its email,
   its password is removed. Google sign-in does not count towards, or check, the password lockout (Google has already

@@ -5,6 +5,7 @@ How to configure, release and run SOMATRIX safely in staging and production. Dat
 
 NEEDS CONFIRMATION: the founders choose the hosting platform, the managed Postgres provider, the Redis provider
 and the monitoring tools. Nothing below depends on a particular vendor.
+Step-by-step instructions for a staging copy on Koyeb are in [KOYEB.md](KOYEB.md).
 
 ## 1. Release checks
 

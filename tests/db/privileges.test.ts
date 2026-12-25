@@ -13,6 +13,11 @@ describe.runIf(dbAvailable)("least-privilege app role", () => {
     expect(report.problems).toEqual([]);
   });
 
+  it("fails the start-up check when TLS is required and the connection has none", async () => {
+    const report = await checkDatabasePrivileges({ requireSsl: true });
+    expect(report.problems).toEqual(["the database connection is not using TLS"]);
+  });
+
   it("cannot create, alter or drop tables", async () => {
     await expect(db.$executeRaw`CREATE TABLE should_fail (id int)`).rejects.toThrow(
       /permission denied/,
